@@ -38,7 +38,7 @@ JS = """async ([V,R])=>{document.querySelector('.hola')?.remove();const w=ms=>ne
     fDeposito(q,x,{res:'ok',cuenta:CUENTAS[0],motd:''});document.querySelector('#f-ok').click();attachCFDI(S.reqs.find(r=>r.eq===x._i&&r.type==='FACTURA'&&r.state==='Pendiente').id,'CFDI.pdf');
     schedule(x,addBiz(S.today,1),'10:00');openDelivery(x._i,{acc:[],foto:FOTO_EJ,c1:true,c2:true});document.querySelector('#okDel').click();f.compra=x.p;f.correosComprador=S.mails.filter(m=>m.to===u.email).length}
   const rp=S.reqs.find(q=>q.type==='PRECIO'&&q.state==='Pendiente');if(rp){runAct('abrir='+rp.id+'&ok=1');document.querySelector('.cfm [data-y]').click();f.precioDesdeCorreo=S.items[rp.eq].p}
-  tick(2);setRole('admin');go('correos');f.correos=S.mails.length;
+  tick(2);setRole('admin');go('correos');f.correos=S.mails.length;document.querySelector('[data-mail]').click();f.correoAbreConClic=!!document.querySelector('.mail');closeDrawer();
   return {equipos:S.items.length,cuentas:S.cuentas.length,formularios:Object.keys(tipos).join(','),trasDiagnostico:e.p,flujo:f,pendientes:pend,partes:window.A360_OK||'-'}}"""
 bad = 0
 with sync_playwright() as p:
