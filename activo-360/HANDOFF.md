@@ -1,6 +1,22 @@
-# Activo 360 · Nota de traspaso
+# CICLA (antes Activo 360) · Nota de traspaso
 
-Estado del proyecto al 12 nov 2026, para quien lo continúe (persona o Claude Code).
+Estado del proyecto al 9 dic 2026, para quien lo continúe (persona o Claude Code). La carpeta sigue llamándose `activo-360/` para no romper el actualizador de Apps Script.
+
+## Cambio a CICLA (dic 2026)
+
+CICLA = **Control Integral del Ciclo de Activos**. Problema que resuelve: *¿cómo evitar la acumulación de equipo de cómputo de retiro inmediato y asegurar su disposición final oportuna (donación, venta o destrucción)?*
+
+- **Sin integración con Humand.** Humand solo tendrá el ícono que abre CICLA entre sus aplicativos. Se quitaron las pantallas que imitaban a Humand, los modos "Hoy / Con integración", el anexo de integración y la publicación manual de Activo Fijo.
+- **Bazar dentro de CICLA** (`VIEWS.bazar`): el comprador crea su cuenta (nombre, correo, contraseña, ciudad, centro de trabajo; número de empleado opcional), confirma su correo y solo ve los equipos de **su ciudad**. Al apartar, el equipo deja de mostrarse en el Bazar. En el detalle de cada equipo se ve cuántas personas lo están viendo.
+- **Compra:** sin firma del jefe. El comprador acepta el formato SGC-N4-60 con una casilla, transfiere y sube su comprobante en **1 día hábil**. Factura **siempre a público en general**. Máximo **2 equipos por persona al año**. Se quitó la regla de devoluciones pendientes.
+- **Perfiles:** Administrador, Ingeniero (solo sus clínicas), Activo Fijo, Ingresos, Facturación, Fiscal, Dirección y Comprador. Se quitó "Sistemas corporativo". El administrador asigna clínicas a cada ingeniero en Reglas › Clínicas por ingeniero.
+- **Correos con botón:** cada paso avisa por correo a quien sigue (`mailTo`, `mailReq`), con botones que abren CICLA en el pendiente (`?abrir=SOL-…`) o autorizan directo (`&ok=1`, precio sugerido y visto bueno). En el archivo local son simulados (bandeja "Correos"); publicado en Apps Script salen de verdad (`enviarCorreo` en `Code.gs`) solo a correos registrados en CICLA. Correos de las áreas en Reglas › Correos de notificación.
+- **Alerta preventiva al ingeniero** por correo (`avisoPreventivo`) con lo que lee del inventario de Sistemas (AppSheet).
+- **Estado compartido en tiempo real:** publicado, el proceso se guarda en la pestaña "Estado" de la hoja (`getEstado` / `setEstado` con versión y candado) y cada navegador revisa cambios cada 5 s. Las fotos van en la pestaña "Fotos". En el archivo local se sincroniza entre pestañas del mismo navegador.
+- **Viaje del usuario** nuevo (`VIEWS.viaje`), sin Humand. Reemplaza la pantalla "Escenarios".
+- **Fechas del inventario siempre día/mes/año** (`isMDY` devuelve falso).
+- Clave de `localStorage`: `cicla-v1`. El archivo único ahora es `dist/CICLA.html`.
+
 
 ## Qué es
 
@@ -34,25 +50,20 @@ Demo funcional del proyecto LAI (Líderes de Alto Impacto) de Salud Digna. Su ob
 ## Reglas de negocio que no deben cambiarse sin consultarlo
 
 - **Vida útil:** `INSTALACION + 5 años` (CPU). Alerta 3 meses antes.
-- **Tabulador de precios (equipo de cómputo, v10):** el diagnóstico da el % de vida útil (100 menos puntos por cada falla, editables). Opción A ≥50% (30% de descuento, 20% adicional al colaborador), B 30–49% (50% y 30%), C ≤29% (70% y 40%). Precio con dcto. = valor en libros × (1 − %); precio colaborador = ese precio × (1 − % colaborador). El Bazar muestra ambos y se cobra el de colaborador. Valor en libros: columna `VALOR_LIBROS` si existe; si no, `COSTO_ADQUISICION` depreciado en línea recta (mínimo 10%); si tampoco hay costo, valor de referencia ($1,384). Accesorios siguen con su precio máximo. La clave de `localStorage` es `activo360-v11`.
+- **Tabulador de precios (equipo de cómputo, v10):** el diagnóstico da el % de vida útil (100 menos puntos por cada falla, editables). Opción A ≥50% (30% de descuento, 20% adicional al colaborador), B 30–49% (50% y 30%), C ≤29% (70% y 40%). Precio con dcto. = valor en libros × (1 − %); precio colaborador = ese precio × (1 − % colaborador). El Bazar muestra ambos y se cobra el de colaborador. Valor en libros: columna `VALOR_LIBROS` si existe; si no, `COSTO_ADQUISICION` depreciado en línea recta (mínimo 10%); si tampoco hay costo, valor de referencia ($1,384). Accesorios siguen con su precio máximo. La clave de `localStorage` es `cicla-v1`.
 - **Estatus de AppSheet al cargar:**
   - ACTIVO y RESGUARDO entran al ciclo normal.
   - PLAN DE RENOVACION / ENVIADO A CSI entra como "Por diagnosticar" (CONFIRMADO).
   - VENDIDO, DESTRUIDO y TRANSFERIDO quedan como históricos.
 - **Ingeniero responsable:** la columna `USUARIO`. Si viene vacía, se usa el más frecuente de la clínica.
 - **Compra:**
-  - Solo colaboradores pueden comprar.
-  - Al dar "Comprar" se piden los datos de factura o se elige público en general. El equipo se congela.
-  - Firma el colaborador y luego su jefe inmediato, en 1 día hábil, o el equipo se libera.
-  - Hay 2 días hábiles para depositar y subir el váucher.
-- **Ingresos** se llama así (no Cobranza). Tiene 4 cuentas y siempre pide váucher.
-- **Facturación** recibe un correo y adjunta el CFDI. **Fiscal** pertenece a Jurídico.
-- **Avisos:** a compradores, jefes, Activo Fijo e Ingresos por Humand. A Sistemas, Facturación y Fiscal por correo.
-- **Humand** (respuesta oficial):
-  - No permite crear ni autocompletar solicitudes desde fuera.
-  - Sí permite leer solicitudes de Gestión de Servicios (GET).
-  - El inicio debe hacerse en un formulario de Humand.
-  - Producto evalúa endpoints para aprobar desde fuera, sin fecha.
+  - Compra quien tiene cuenta con correo confirmado; solo ve los equipos de su ciudad, con 3 días de prioridad para el personal de la clínica.
+  - Al apartar acepta el formato SGC-N4-60 (sin firma del jefe) y el equipo deja de mostrarse en el Bazar.
+  - Tiene 1 día hábil para transferir y subir el comprobante, o el equipo se libera.
+  - Factura siempre a público en general. Máximo 2 equipos por persona al año.
+- **Ingresos** se llama así (no Cobranza). Tiene 4 cuentas y siempre pide comprobante.
+- **Facturación** recibe un correo y adjunta la factura. **Fiscal** pertenece a Jurídico.
+- **Avisos:** todos por correo, con botón que abre el pendiente. Humand solo tiene el acceso a CICLA.
 - **Montos de recuperación:** se muestran conservadores, sin sumas espectaculares.
 
 ## Pendientes conocidos
@@ -66,8 +77,10 @@ Demo funcional del proyecto LAI (Líderes de Alto Impacto) de Salud Digna. Su ob
    - Pantalla de inicio con dos tarjetas: equipo de cómputo e inventario.
    - Inventario por colaborador con datos inventados: laptops Lenovo y HP, diademas, monitores.
 3. Si se elimina la exportación XLSX, se puede quitar `vendor/xlsx.full.min.js` (1.2 MB) y Apps Script queda en 6 archivos. Revisar antes que la carga de archivos tampoco lo necesite.
-4. **Fechas en CSV:** se leen como dd/mm/aaaa. Desde v9.2, `isMDY` detecta por archivo el formato de EE. UU. (mm/dd) si algún valor lo prueba (segundo número > 12) y ninguno prueba dd/mm; el resumen de carga lo avisa. Un archivo mm/dd con todas las fechas ambiguas (día ≤ 12) se sigue leyendo como dd/mm. El inventario tecnológico lee sus CSV sin `asText`, así que ahí SheetJS interpreta las fechas antes que `normDate`.
-5. **Guardado del avance:** el estado se guarda en `localStorage` con la clave `activo360-v9`. Si cambia la estructura de `S`, hay que subir la versión de la clave.
+4. **Fechas:** siempre día/mes/año (decisión de dic 2026). El inventario tecnológico lee sus CSV sin `asText`, así que ahí SheetJS interpreta las fechas antes que `normDate`.
+5. **Guardado del avance:** local en `localStorage` (`cicla-v1`) y, publicado, en la pestaña "Estado". Si cambia la estructura de `S`, hay que subir la versión de la clave. Si dos personas guardan al mismo tiempo, gana la primera y a la segunda se le avisa que se cargó lo más reciente.
+6. **Seguridad del demo:** el selector "Estás viendo como" sigue abierto a todos y las contraseñas se guardan con hash en el estado compartido. Para producción: acceso por cuenta institucional validado en el servidor.
+7. **Documentos:** de comprobantes, facturas, actas y certificados solo se guarda el nombre del archivo.
 
 ## Estructura
 
@@ -86,13 +99,17 @@ activo-360/
 ├─ vendor/xlsx.full.min.js     SheetJS (no editar)
 ├─ appscript/Code.gs           servidor de Apps Script (doGet, include, lectura del archivo en Drive)
 ├─ tools/
-│  ├─ build.py                 src → dist/Activo360.html + dist/appscript/ (15 archivos)
+│  ├─ build.py                 src → dist/CICLA.html + dist/appscript/ (15 archivos)
 │  ├─ validate.py              abre ambas versiones en Chromium y recorre todas las vistas
 │  └─ gen_demo_data.py         regenera appsheet_demo.json (semilla fija)
 └─ dist/                       generado; no editar a mano
 ```
 
 ## Cómo se publica en Apps Script
+
+**Con el actualizador (recomendado):** el proyecto tiene `Actualizar.gs` (copia en `appscript/Actualizar.gs`). Ejecuta `actualizarDesdeGitHub`: descarga los 15 archivos de `activo-360/dist/appscript/` de la rama `main`, conserva el bloque `CONFIG` y el manifiesto. Luego Implementar › Administrar implementaciones › Editar › Nueva versión. Requisitos: API de Apps Script activada, proyecto de Google Cloud propio y en `appsscript.json` los permisos `spreadsheets`, `drive`, `script.external_request`, `script.projects`, `userinfo.email` y, para los correos reales, `script.send_mail`. El archivo principal debe llamarse `Code` (no `Código`).
+
+**A mano:**
 
 1. Ejecuta `python3 tools/build.py`.
 2. Crea en Apps Script los 15 archivos de `dist/appscript/` con el mismo nombre: `Code` es de tipo Script y el resto HTML.

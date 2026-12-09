@@ -1,18 +1,16 @@
 /**
- * Activo 360 · Apps Script
- * Archivos del proyecto: Code.gs, Index.html, App.html, Datos.html, Xlsx.html
+ * CICLA · Control Integral del Ciclo de Activos · Apps Script
+ * Archivos del proyecto: Code.gs, Index.html, Estilos.html, Xlsx1-5.html, Datos1-3.html, Logo.html, App1-3.html
  *
- * Conexión con el archivo de AppSheet en Drive:
- *   1. Sube a Drive el archivo de equipos (.xlsx, .xls, .csv o Google Sheets) con los encabezados de AppSheet.
- *   2. Copia su ID (la parte entre /d/ y /view o /edit del enlace) en FILE_ID.
- *   3. Implementar > Nueva implementación > Aplicación web (o Administrar implementaciones > Editar > Nueva versión).
- * Cada vez que el archivo cambie en Drive (lo reemplazas, lo editas o "Administrar versiones"),
- * la herramienta lo detecta al abrir, al volver a la pestaña y cada POLL_MIN minutos, y se actualiza sola.
- * Si FILE_ID queda vacío, funciona con los datos demo de Datos.html.
+ * Inventario: CICLA lee la hoja con el formato de la vista de equipos de AppSheet (FILE_ID o la hoja ligada).
+ * Estado compartido: el proceso (diagnósticos, precios, apartados, pagos, cuentas de compradores, correos) se guarda
+ * en la pestaña "Estado" de la misma hoja; así todos ven lo mismo y el Bazar se actualiza solo. Las fotos van en "Fotos".
+ * Correos reales: necesitan el permiso https://www.googleapis.com/auth/script.send_mail en appsscript.json.
+ * Publicar: Implementar > Administrar implementaciones > Editar > Nueva versión.
  */
 const CONFIG = {
   FILE_ID: '',      // ID del archivo en Drive; vacío = la hoja a la que está ligado este script
-  SHEET_NAME: '',   // pestaña a leer; vacío = la primera (en "Activo 360 data" es INVENTARIO)
+  SHEET_NAME: '',   // pestaña a leer; vacío = la primera (en la hoja del demo es INVENTARIO)
   POLL_MIN: 5,      // cada cuántos minutos revisa si el archivo cambió
   SIMULAR_VENTAS: true  // demo: al cargar la hoja, agrega ventas de ejemplo sobre esos equipos para que el panel muestre números
 };
@@ -23,14 +21,18 @@ function feedId_() {
   try { const ss = SpreadsheetApp.getActiveSpreadsheet(); return ss ? ss.getId() : ''; } catch (e) { return ''; }
 }
 
-function doGet() {
+function doGet(e) {
   const t = HtmlService.createTemplateFromFile('Index');
+  const prm = (e && e.parameter) || {};
+  // Solo los parámetros de los enlaces de los correos, como texto
+  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
+  t.appUrl = urlApp_();
   t.feedOn = !!feedId_();
   t.pollMin = CONFIG.POLL_MIN;
   t.simOn = !!CONFIG.SIMULAR_VENTAS;
   t.userName = nombreUsuario_();
   return t.evaluate()
-    .setTitle('Activo 360')
+    .setTitle('CICLA · Salud Digna')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -96,7 +98,7 @@ function getFeedData() {
  *   1. TRAZA_ID, si lo llenas (ID de otro Google Sheets).
  *   2. La hoja a la que está ligado este script (Extensiones > Apps Script desde la hoja del inventario).
  *   3. CONFIG.FILE_ID, si es un Google Sheets.
- *   4. Si no hay ninguno, se crea "Activo 360 · Traza (demo)" en tu Drive y se recuerda su ID.
+ *   4. Si no hay ninguno, se crea "CICLA · Traza (demo)" en tu Drive y se recuerda su ID.
  */
 const TRAZA = {
   TRAZA_ID: '',     // opcional
@@ -115,7 +117,7 @@ function trazaHoja_() {
     const props = PropertiesService.getScriptProperties();
     const id = props.getProperty('TRAZA_ID');
     if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
-    if (!ss) { ss = SpreadsheetApp.create('Activo 360 · Traza (demo)'); props.setProperty('TRAZA_ID', ss.getId()); }
+    if (!ss) { ss = SpreadsheetApp.create('CICLA · Traza (demo)'); props.setProperty('TRAZA_ID', ss.getId()); }
   }
   let sh = ss.getSheetByName(TRAZA.PESTANA);
   if (!sh) {
@@ -186,4 +188,106 @@ function saveIngenieros(rows) {
     if (rows && rows.length) sh.getRange(2, 1, rows.length, ING_COLS.length).setValues(rows.map(r => ING_COLS.map((_, i) => String(r[i] == null ? '' : r[i]))));
     return { ok: true, n: rows ? rows.length : 0 };
   } finally { lock.releaseLock(); }
+}
+
+/* ================= Estado compartido ================= */
+const EST = { PESTANA: 'Estado', TROZO: 45000, PROP: 'CICLA_EST_V' };
+function estHoja_() {
+  const ss = trazaHoja_().ss;
+  let sh = ss.getSheetByName(EST.PESTANA);
+  if (!sh) { sh = ss.insertSheet(EST.PESTANA, ss.getNumSheets()); sh.getRange(1, 1).setValue('No editar: estado compartido de CICLA'); }
+  return sh;
+}
+function estVersion_() { return +(PropertiesService.getScriptProperties().getProperty(EST.PROP) || 0); }
+/** Devuelve el estado si cambió desde la versión v (v = -1 lo trae siempre). */
+function getEstado(v) {
+  const cur = estVersion_();
+  if (+v === cur && cur > 0) return { v: cur, same: true };
+  if (!cur) return { v: 0, json: '' };
+  const sh = estHoja_(), n = sh.getLastRow() - 1;
+  const json = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])).join('') : '';
+  return { v: cur, json: json };
+}
+/** Guarda el estado solo si nadie lo cambió desde la versión base; si sí, devuelve el más reciente. */
+function setEstado(base, json) {
+  if (typeof json !== 'string' || json.length > 8000000) return { ok: false, v: estVersion_(), msg: 'Estado no válido' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const cur = estVersion_();
+    if (+base !== cur) { const r = getEstado(-1); r.ok = false; return r; }
+    const sh = estHoja_(), rows = [];
+    for (let i = 0; i < json.length; i += EST.TROZO) rows.push([json.slice(i, i + EST.TROZO)]);
+    const last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, 1).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
+    const v = cur + 1;
+    PropertiesService.getScriptProperties().setProperty(EST.PROP, String(v));
+    CacheService.getScriptCache().remove('cicla_dest');
+    return { ok: true, v: v };
+  } finally { lock.releaseLock(); }
+}
+
+/* ================= Fotos ================= */
+function fotosHoja_() {
+  const ss = trazaHoja_().ss;
+  let sh = ss.getSheetByName('Fotos');
+  if (!sh) { sh = ss.insertSheet('Fotos', ss.getNumSheets()); sh.getRange(1, 1, 1, 2).setValues([['ID', 'Foto']]).setFontWeight('bold'); }
+  return sh;
+}
+function guardarFoto(id, data) {
+  id = String(id || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
+  if (!id || typeof data !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(data) || data.length > 49000) return { ok: false };
+  const sh = fotosHoja_();
+  if (sh.createTextFinder(id).matchEntireCell(true).findNext()) return { ok: true };
+  sh.appendRow([id, data]);
+  return { ok: true };
+}
+function getFoto(id) {
+  const c = fotosHoja_().createTextFinder(String(id || '')).matchEntireCell(true).findNext();
+  return c ? String(c.offset(0, 1).getValue()) : '';
+}
+
+/* ================= Quién está viendo un artículo del Bazar ================= */
+function verArticulo(id, sesion) {
+  const cache = CacheService.getScriptCache(), k = 'cicla_ver_' + String(id).replace(/[^\w-]/g, '').slice(0, 60);
+  const now = Date.now();
+  let m = {};
+  try { m = JSON.parse(cache.get(k) || '{}'); } catch (e) { m = {}; }
+  m[String(sesion).slice(0, 20)] = now;
+  Object.keys(m).forEach(s => { if (now - m[s] > 15000) delete m[s]; });
+  cache.put(k, JSON.stringify(m), 60);
+  return Object.keys(m).length;
+}
+
+/* ================= Correos reales ================= */
+function urlApp_() { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } }
+/** Solo a correos que CICLA conoce: áreas configuradas, ingenieros y cuentas de compradores. */
+function destinatarios_() {
+  const cache = CacheService.getScriptCache(), c = cache.get('cicla_dest');
+  if (c) return JSON.parse(c);
+  const out = [];
+  try {
+    const s = JSON.parse(getEstado(-1).json || '{}');
+    Object.values((s.cfg && s.cfg.correos) || {}).forEach(x => out.push(x));
+    (s.cuentas || []).forEach(u => out.push(u.email));
+    (s.engs || []).forEach(g => out.push(g.correo));
+  } catch (e) {}
+  try { getIngenieros().rows.forEach(r => out.push(r[2])); } catch (e) {}
+  const L = out.map(x => String(x || '').trim().toLowerCase()).filter(Boolean);
+  cache.put('cicla_dest', JSON.stringify(L), 60);
+  return L;
+}
+function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function enviarCorreo(to, asunto, lineas, botones) {
+  to = String(to || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, msg: 'correo no válido' };
+  if (destinatarios_().indexOf(to) < 0) return { ok: false, msg: 'el correo no está registrado en CICLA' };
+  if (MailApp.getRemainingDailyQuota() < 1) return { ok: false, msg: 'se acabó la cuota diaria de correos' };
+  const url = urlApp_();
+  const L = (lineas || []).slice(0, 12).map(l => '<p style="margin:0 0 10px">' + esc_(l) + '</p>').join('');
+  const B = (botones || []).slice(0, 3).map((b, i) => url ? '<a href="' + esc_(url + '?' + String(b.a || '').replace(/[^\w=&.-]/g, '')) + '" style="display:inline-block;margin:6px 8px 0 0;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;' + (i ? 'border:1px solid #0b7a48;color:#0b7a48' : 'background:#0b7a48;color:#ffffff') + '">' + esc_(b.t) + '</a>' : '').join('');
+  const html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLA</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral del Ciclo de Activos · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLA. No respondas a este mensaje.</p></div>';
+  MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLA').slice(0, 180), htmlBody: html, name: 'CICLA · Salud Digna' });
+  return { ok: true };
 }

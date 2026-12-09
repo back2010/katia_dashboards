@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-<title>Activo 360</title>
+<title>CICLA · Salud Digna</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {{STYLES}}
@@ -8,6 +8,7 @@
 <header class="top">
   <div class="greet" id="greet"></div>
   <div class="clock">
+    <span id="sync" class="sync" hidden></span>
     <button class="bell" id="bell" type="button" data-v="alertas"></button>
     <button class="thm" id="thm" type="button" aria-label="Cambiar entre modo claro y oscuro"></button>
     <span style="font-size:12px;color:var(--muted)">Hoy</span><span class="d" id="today"></span>
@@ -21,7 +22,7 @@
   </div>
 </header>
 <div class="shell">
-  <aside class="rail"><img class="navlogo" src="{{LOGO}}" alt="Activo 360 · Salud Digna"><nav id="nav" aria-label="Secciones"></nav></aside>
+  <aside class="rail"><img class="navlogo" src="{{LOGO}}" alt="CICLA · Salud Digna"><nav id="nav" aria-label="Secciones"></nav></aside>
   <main><div class="wrap" id="main"></div></main>
 </div>
 <div id="drawer"></div>
