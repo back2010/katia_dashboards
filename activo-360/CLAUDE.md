@@ -1,4 +1,4 @@
-# Activo 360 · instrucciones para Claude Code
+# CICLA (antes Activo 360) · instrucciones para Claude Code
 
 Lee `HANDOFF.md` primero: contexto, reglas de negocio y pendientes.
 
@@ -23,9 +23,11 @@ Lee `HANDOFF.md` primero: contexto, reglas de negocio y pendientes.
 | 175–209 | `init` / estado global `S` |
 | 210–245 | tabulador `priceCalc` y diagnóstico |
 | 299–404 | flujo de venta, `seed()` del demo, cierre diario |
-| 405–458 | persistencia (`KEY='activo360-v11'`), helpers UI, `NAVS`, `go`, `render` |
-| 459–1304 | vistas: `VIEWS.<id>` arma HTML, `after.<id>` conecta eventos |
+| 405–560 | persistencia (`KEY='cicla-v1'`), estado compartido (`exportShared`, `importShared`, `push`, `pull`, `fresh`, presencia), helpers UI, `NAVS`, `go`, `render` |
+| 560–1450 | vistas: `VIEWS.<id>` arma HTML, `after.<id>` conecta eventos. Bazar, cuentas y compras en `/* BAZAR, CUENTAS Y COMPRAS */`; correos (`runAct`, `openMail`) y viaje del usuario después de Fiscal |
 | 1305–fin | eventos globales y arranque (`load(); render(); welcome();`) |
+
+Correos: `mailTo(to,asunto,líneas,botones,e,área)`; cada solicitud (`newReq`) avisa al área con `mailReq`. Los botones llevan acciones como `abrir=SOL-1001`, que resuelve `runAct`.
 
 Para agregar una vista: `VIEWS.x=()=>'html'` y `after.x=()=>{...}`. Si va en el menú, agrégala en `NAVS` al rol que la ve; si es pantalla de trabajo, agrégala en `ROLE_V` de cada rol y en `PARENT` con su entrada del menú. Los pendientes de cada rol salen de `tasksFor(rol)`; `salidas` y `reglas` son pantallas con pestañas (`tabView`).
 
