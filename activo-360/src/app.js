@@ -1684,7 +1684,7 @@ const admT=v=>{$('#admm').hidden=!v;$('#admb').setAttribute('aria-expanded',Stri
 $$('#mods [data-modulo]').forEach(b=>b.onclick=()=>setMod(b.dataset.modulo));
 const THK='activo360-tema';const sysDark=()=>window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
 function curTheme(){return document.documentElement.dataset.theme||(sysDark()?'dark':'light')}
-function paintThm(){const d=curTheme()==='dark';$('#thm').innerHTML=d?'<span aria-hidden="true">☀</span> Modo claro':'<span aria-hidden="true">☾</span> Modo oscuro'}
+function paintThm(){const d=curTheme()==='dark';$('#thm').innerHTML=d?'<span aria-hidden="true">☀</span><span class="thm-t"> Modo claro</span>':'<span aria-hidden="true">☾</span><span class="thm-t"> Modo oscuro</span>';$('#thm').title=d?'Modo claro':'Modo oscuro'}
 try{const t=localStorage.getItem(THK);if(t)document.documentElement.dataset.theme=t}catch(e){}
 $('#thm').onclick=()=>{const n=curTheme()==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem(THK,n)}catch(e){}paintThm()};paintThm();
 $('#d1').onclick=()=>{admT(false);tick(1)};$('#d30').onclick=()=>{admT(false);tick(30)};
