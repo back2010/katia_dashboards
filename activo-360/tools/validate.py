@@ -13,7 +13,7 @@ idx = idx.replace('<?!= JSON.stringify(feedOn) ?>', 'false').replace('<?!= JSON.
 assert '<?' not in idx.split('<script>')[0]
 sim = R + 'dist/_appscript_sim.html'; open(sim, 'w', encoding='utf-8').write(idx)
 VIEWS = ['pend', 'inventario', 'salidas', 'panel', 'reglas', 'viaje', 'alertas', 'clinicas', 'ingeniero', 'seguimiento', 'facturacion',
-         'destruccion', 'donacion', 'fiscal', 'config', 'ingenieros', 'correosCfg', 'cuentas', 'bazar', 'compras', 'cuenta', 'correos', 'misequipos']
+         'destruccion', 'donacion', 'fiscal', 'config', 'ingenieros', 'correosCfg', 'cuentas', 'plan', 'bazar', 'compras', 'cuenta', 'correos', 'misequipos']
 ROLES = ['af', 'ingr', 'fac', 'fis', 'dir', 'com']
 JS = """async ([V,R])=>{document.querySelector('.hola')?.remove();const w=ms=>new Promise(r=>setTimeout(r,ms));
   setRole('admin');for(const v of V)go(v);

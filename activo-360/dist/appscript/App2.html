@@ -45,9 +45,9 @@ function readRows(f,cb,out,asText){const rd=new FileReader();const csv=/\.csv$/i
 /* Plantilla anterior de CICLA (ID_ACTIVO, CLINICA, COSTO_ADQUISICION…): archivo cargado o pestaña INVENTARIO del Sheets. */
 function mapLegacy(rows,name){
   const miss=REQ.filter(c=>!(c in rows[0]));if(miss.length)throw new Error('Faltan columnas obligatorias: '+miss.join(', '));
-  let bad=0;const inv=[];const mdy=isMDY(rows.map(r=>r.FECHA_ADQUISICION));rows.forEach(r=>{const fa=normDate(r.FECHA_ADQUISICION,mdy);if(!fa||!r.ID_ACTIVO){bad++;return}
-    const o={};COLS.forEach(c=>o[c]=r[c]??'');o.VALOR_LIBROS=r.VALOR_LIBROS??r['VALOR EN LIBROS']??'';o.FECHA_ADQUISICION=fa;o.TIPO_EQUIPO=o.TIPO_EQUIPO||'Escritorio';o.VIDA_UTIL_ANIOS=+r.VIDA_UTIL_ANIOS||VIDA[o.TIPO_EQUIPO]||5;o.GENERACION=+r.GENERACION||genOf(r.PROCESADOR);o.RAM_GB=+r.RAM_GB||8;o.MUNICIPIO=o.MUNICIPIO||o.CLINICA;inv.push(o)});
-  return{inv,prev:[],bad,mdy,name,total:rows.length}}
+  let bad=0;const inv=[],prev=[];const mdy=isMDY(rows.map(r=>r.FECHA_ADQUISICION));rows.forEach(r=>{const fa=normDate(r.FECHA_ADQUISICION,mdy);if(!fa||!r.ID_ACTIVO){bad++;return}
+    const o={};COLS.forEach(c=>o[c]=r[c]??'');o.VALOR_LIBROS=r.VALOR_LIBROS??r['VALOR EN LIBROS']??'';o.FECHA_ADQUISICION=fa;o.TIPO_EQUIPO=o.TIPO_EQUIPO||'Escritorio';o.VIDA_UTIL_ANIOS=+r.VIDA_UTIL_ANIOS||VIDA[o.TIPO_EQUIPO]||5;o.GENERACION=+r.GENERACION||genOf(r.PROCESADOR);o.RAM_GB=+r.RAM_GB||8;o.MUNICIPIO=o.MUNICIPIO||o.CLINICA;o.AS_ESTATUS=nkey(r.ESTATUS??r.ESTATUS_EQUIPO??r['ESTATUS INVENTARIO']??'');if(stInv(o.AS_ESTATUS)==='hist'){prev.push(r);return}inv.push(o)});
+  return{inv,prev,bad,mdy,name,total:rows.length}}
 function readFile(f){readRows(f,(rows,raw)=>{
   let src;
   if('ID_ACTIVO' in rows[0]){ // compatibilidad con la plantilla anterior de CICLA
@@ -241,8 +241,8 @@ function backToEng(r,e,q){closeReq(r,'Devuelta');e.p='CONFIRMADO';e.dxQ=q;e.pric
   mail(areaMail('SIS',e)||'Sistemas · '+tCase(e.INGENIERO),`[CICLA] Activo Fijo tiene una pregunta · ${e.ID_ACTIVO}`,`Activo Fijo regresó el equipo ${eqName(e)} (${e.ID_ACTIVO}) con esta pregunta: ${q}`,e);closeDrawer();save();render();toast('Regresó al ingeniero con tu pregunta')}
 /* 4. Equipo sin venta */
 function fDecision(r,e,st){st=st||{op:'',modo:'pct',pct:20,monto:null,min:r50(e.price.aut*C().subastaMin),mot:'',org:C().donatarias[0],fecha:addBiz(S.today,2)};
-  const rondas=e.rounds||0,tope=rondas>=2,dias=e.pub?diff(e.pub,S.today):C().plazo.sinVenta;
-  fDrawer('Equipo sin venta',`${fEq(e)}<div class="result ${tope?'bad':''}">Lleva <b>${dias} días</b> publicado en ${money(e.price.aut)} sin comprador. ${tope?'Ya tuvo dos rondas: ahora toca donarlo o destruirlo.':`Ronda ${rondas+1} de 2.`}</div>
+  const rondas=e.rounds||0,tope=rondas>=(C().rondas??1),dias=e.pub?diff(e.pub,S.today):C().plazo.sinVenta;
+  fDrawer('Equipo sin venta',`${fEq(e)}<div class="result ${tope?'bad':''}">Lleva <b>${dias} días</b> publicado en ${money(e.price.aut)} sin comprador. ${tope?'Ya tuvo sus rondas: ahora toca donarlo o destruirlo.':`Ronda ${rondas+1} de ${C().rondas??1}.`}</div>
    <div class="fld"><span class="lb">${ob('¿Qué sigue?')}</span><div class="opts">${[['precio','Bajar precio',tope],['auc','Subasta',tope],['don','Donar',false],['dest','Destruir',false]].map(([k,l,dis])=>`<button type="button" class="opt ${st.op===k?'on':''}" data-op="${k}" ${dis?'disabled':''}>${l}</button>`).join('')}</div></div>
    ${st.op==='precio'?`<div class="fld"><span class="lb">${ob('Cómo bajarlo')}</span>${segF('modo',st.modo,[['pct','Por porcentaje'],['amt','Nuevo precio']])}</div>
      ${st.modo==='pct'?`<div class="fld"><label for="f-pct">${ob('Porcentaje de descuento')}</label><input type="number" id="f-pct" data-k="pct" min="1" max="90" step="5" value="${st.pct??''}"></div>`:`<div class="fld"><label for="f-monto">${ob('Nuevo precio, IVA incluido')}</label><input type="number" id="f-monto" data-k="monto" min="50" step="50" value="${st.monto??''}"></div>`}`:''}
@@ -639,19 +639,56 @@ after.correosCfg=()=>{$$('[data-mc]').forEach(i=>i.onchange=()=>{const v=i.value
   $('#mcon').onchange=ev=>{C().enviar=ev.target.checked;save();toast(ev.target.checked?'Se enviarán correos reales':'Los correos solo quedarán en la bandeja')};
   $$('[data-tab2]').forEach(a=>a.onclick=ev=>{ev.preventDefault();S.regTab=a.dataset.tab2;render()})};
 
+/* ================= PLAN ANUAL DE RENOVACIÓN ================= */
+/* Equipos cuyo procesador cumple 5 años en el año del plan, repartidos en 3 a 6 fases equilibradas por número de equipos.
+   Primero las clínicas con equipo almacenado; cada clínica queda completa en una sola fase. */
+const MESL2=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function planEquipos(y){return S.items.filter(e=>!e.p&&!pausa(e)&&['Escritorio','Laptop'].includes(tipo(e))&&due(e).slice(0,4)<=String(y))}
+function armarPlan(y,n,costo){const L=planEquipos(y),by={};L.forEach(e=>(by[e.CLINICA]??=[]).push(e));
+  const cl=Object.entries(by).sort((a,b)=>(b[1].some(almacen)-a[1].some(almacen))||b[1].length-a[1].length);
+  const F=Array.from({length:n},(_,k)=>({k:k+1,ini:`${y}-${String(1+Math.floor(12*k/n)).padStart(2,'0')}-01`,clinicas:[],n:0,ing:[]}));
+  cl.forEach(([c,l])=>{const f=F.slice().sort((a,b)=>a.n-b.n||a.k-b.k)[0];f.clinicas.push(c);f.n+=l.length;const g=engOf(l[0])?.nombre||l[0].INGENIERO;if(g&&!f.ing.includes(g))f.ing.push(g)});
+  return{y,n,costo:+costo||0,F,total:L.length,alm:L.filter(almacen).length,creado:S.today}}
+VIEWS.plan=()=>{const y0=+S.today.slice(0,4),y=S.planY||(S.planY=y0+(+S.today.slice(5,7)>=10?1:0)),n=S.planN||(S.planN=S.plan?.n||4),costo=S.planC??(S.planC=S.plan?.costo||0);
+  const P=armarPlan(y,n,costo),G=S.plan&&S.plan.y===y,L=planEquipos(y),byY={};L.forEach(e=>{const k=lanzamiento(e)||'Sin dato';byY[k]=(byY[k]||0)+1});
+  const ing=new Set(L.map(e=>engOf(e)?.nombre||e.INGENIERO)).size,fm=d=>MESL2[+d.slice(5,7)-1];
+  return `<div><h1>Plan anual de renovación</h1><p class="sub">Equipos cuyo procesador cumple 5 años desde su lanzamiento, según el inventario de Sistemas (AppSheet). CICLA los reparte en fases según los ingenieros y el gasto; hoy esto se hace a mano. Los equipos en mantenimiento o en espera de garantía no entran.</p></div>
+  <div class="card"><div class="form">
+   <div class="fld"><label for="py">Año del plan</label><select id="py">${[y0,y0+1].map(k=>`<option ${k===y?'selected':''}>${k}</option>`).join('')}</select></div>
+   <div class="fld"><span class="lb">Número de fases</span><div class="seg">${[3,4,5,6].map(k=>`<label><input type="radio" name="pn" value="${k}" ${k===n?'checked':''}>${k}</label>`).join('')}</div></div>
+   <div class="fld"><label for="pc">Costo de reposición por equipo <span class="note">Opcional</span></label><input type="number" id="pc" min="0" step="500" value="${costo||''}" placeholder="$ por equipo nuevo"></div></div></div>
+  <div class="grid g4">
+   <div class="card kpi"><div class="l">Equipos a renovar en ${y}</div><div class="v">${P.total}</div><div class="s">procesador con 5 años o más</div></div>
+   <div class="card kpi"><div class="l">Almacenados</div><div class="v" style="color:var(--warn)">${P.alm}</div><div class="s">van en las primeras fases</div></div>
+   <div class="card kpi"><div class="l">Clínicas · ingenieros</div><div class="v">${Object.keys(L.reduce((a,e)=>(a[e.CLINICA]=1,a),{})).length} · ${ing}</div><div class="s">que participan</div></div>
+   <div class="card kpi"><div class="l">Inversión estimada</div><div class="v">${costo?kmoney(costo*P.total):'—'}</div><div class="s">${costo?money(costo)+' por equipo':'captura el costo por equipo'}</div></div></div>
+  <div class="grid g3">${P.F.map(f=>`<div class="card"><div class="row"><h2>Fase ${f.k}</h2><span class="sp"></span><span class="pill p-sd">desde ${fm(f.ini)}</span></div>
+   <div class="tk-n">${f.n}<small>equipo${f.n===1?'':'s'} · ${f.clinicas.length} clínica${f.clinicas.length===1?'':'s'}</small></div>
+   <div class="note">${f.clinicas.slice(0,6).map(c=>esc(tCase(c))).join(' · ')}${f.clinicas.length>6?` y ${f.clinicas.length-6} más`:''}</div>
+   <div class="note" style="margin-top:6px">${f.ing.length} ingeniero${f.ing.length===1?'':'s'} · ${f.ing.length?Math.ceil(f.n/f.ing.length):0} equipos por ingeniero${costo?` · ${kmoney(costo*f.n)}`:''}</div></div>`).join('')}</div>
+  <div class="card"><h2>Equipos por año de lanzamiento del procesador</h2>${hbars(Object.entries(byY).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).map(([k,v])=>({l:'Lanzado en '+k,v:[v]})),{lw:150})}</div>
+  <div class="row"><span class="note">${G?`Plan guardado el ${fd(S.plan.creado)}: las alertas a los ingenieros salen 30 días antes de su fase.`:'Al guardar, a cada ingeniero le llega por correo su fase y la alerta preventiva sale 30 días antes de que empiece.'}</span><span class="sp"></span><button class="btn p" id="pok">${G?'Actualizar plan':'Guardar plan y avisar a los ingenieros'}</button></div>`};
+after.plan=()=>{$('#py').onchange=ev=>{S.planY=+ev.target.value;render()};$$('input[name=pn]').forEach(i=>i.onchange=()=>{S.planN=+i.value;render()});
+  $('#pc').onchange=ev=>{S.planC=Math.max(0,+ev.target.value||0);render()};
+  $('#pok').onclick=()=>{const P=armarPlan(S.planY,S.planN,S.planC);S.plan=P;const by={};
+    P.F.forEach(f=>f.clinicas.forEach(c=>{const e=S.items.find(x=>x.CLINICA===c),g=e&&engOf(e);if(!g)return;(by[g.id]??={g,F:[]}).F.push([f,c])}));
+    Object.values(by).forEach(({g,F})=>mailTo(g.correo||'Sistemas · '+tCase(g.nombre),`[CICLA] Plan de renovación ${P.y}: tus fases`,[`${tCase(g.nombre)||'Ingeniero'}: este es el calendario de renovación de tus clínicas en ${P.y}.`,...F.map(([f,c])=>`Fase ${f.k} (desde ${MESL2[+f.ini.slice(5,7)-1]}): ${tCase(c)}`),'Te avisaremos 30 días antes de cada fase.'],[{t:'Ver mis equipos',a:'vista=misequipos'}],null,'SIS'));
+    save();render();toast('Plan guardado. Cada ingeniero recibió sus fases por correo')}};
+
 /* ================= VIAJE DEL USUARIO ================= */
 const VIAJE=[
-  {t:'Alerta preventiva',q:'Inventario de Sistemas (AppSheet) e ingeniero',d:'CICLA lee el inventario de Sistemas y avisa por correo al ingeniero 3 meses antes de que el equipo cumpla 5 años.',p:'3 meses antes',doc:'',m:'Ingeniero',w:'mail'},
-  {t:'Diagnóstico',q:'Ingeniero de Sistemas',d:'Cuando llega el reemplazo, confirma y diagnostica en 3 pasos. Primero pregunta si la clínica lo puede reutilizar.',p:'3 días hábiles',doc:'Diagnóstico con foto y borrado seguro',m:'Activo Fijo',w:'cicla'},
-  {t:'Precio',q:'Activo Fijo',d:'Captura el valor del equipo; el tabulador propone el precio y Activo Fijo lo autoriza, en CICLA o con el botón del correo.',p:'1 día hábil',doc:'Precio autorizado',m:'',w:'cicla'},
-  {t:'Bazar',q:'Colaboradores de la ciudad',d:'El equipo aparece en el Bazar de CICLA solo para quienes tienen cuenta en esa ciudad, con 3 días de prioridad para su clínica.',p:'15 días por ronda',doc:'',m:'',w:'cicla'},
-  {t:'Apartado',q:'Comprador',d:'Con su cuenta confirmada aparta el equipo y acepta el formato SGC-N4-60. En ese momento deja de verse en el Bazar.',p:'Al instante',doc:'Formato SGC-N4-60 aceptado',m:'Comprador: datos para transferir',w:'cicla'},
-  {t:'Transferencia',q:'Comprador',d:'Transfiere y sube su comprobante en Mis compras.',p:'1 día hábil',doc:'Comprobante',m:'Ingresos',w:'cicla'},
-  {t:'Validación',q:'Ingresos',d:'Confirma en qué cuenta llegó la transferencia o avisa si no la encuentra.',p:'2 días hábiles',doc:'Pago confirmado',m:'Facturación y comprador',w:'cicla'},
-  {t:'Factura',q:'Facturación',d:'Emite la factura a público en general y la adjunta.',p:'2 días hábiles',doc:'Factura',m:'Ingeniero y comprador',w:'cicla'},
-  {t:'Entrega',q:'Ingeniero de Sistemas',d:'Agenda la cita, entrega con identificación y foto, y el expediente queda cerrado.',p:'3 días hábiles',doc:'Acta de entrega con foto',m:'Comprador: cita y encuesta',w:'cicla'}];
-const VIAJE_SAL=[['Reutilizar','Sistemas lo propone en el diagnóstico y Activo Fijo da el visto bueno','Acta de reasignación'],['Bajar precio o subasta','Activo Fijo decide a los 15 días sin venta; máximo 2 rondas','Nuevo precio'],['Donar','Activo Fijo elige la donataria; Sistemas entrega y Fiscal revisa','Factura de la donataria y acta de recepción'],['Destruir','No enciende o no tuvo comprador; Activo Fijo aprueba','Certificado de destrucción con manejo ambiental']];
-VIEWS.viaje=()=>`<div><h1>Viaje del usuario</h1><p class="sub">El camino de un equipo desde la alerta hasta su salida. Cada paso tiene un responsable, un plazo, un documento y un aviso por correo a quien sigue. Todo pasa dentro de CICLA; desde Humand solo se entra con el ícono de la herramienta.</p></div>
+  {t:'Plan anual',q:'Sistemas',d:'A fin de año CICLA calcula qué equipos cumplen 5 años desde el lanzamiento de su procesador y los reparte en 3 a 6 fases según ingenieros y gasto.',p:'Fin de año',doc:'Plan por fases',m:'Cada ingeniero, con sus fases',w:'cicla'},
+  {t:'Alerta preventiva',q:'Inventario de Sistemas (AppSheet) e ingeniero',d:'CICLA lee el inventario de Sistemas y avisa por correo al ingeniero 30 días antes de que empiece la fase de su clínica.',p:'30 días antes de la fase',doc:'',m:'Ingeniero',w:'mail'},
+  {t:'Diagnóstico',q:'Ingeniero de Sistemas',d:'Cuando llega el reemplazo, confirma y diagnostica en 3 pasos. Primero pregunta si la clínica lo puede reutilizar.',p:'Día 1 · mismo día',doc:'Diagnóstico con foto y borrado seguro',m:'Activo Fijo',w:'cicla'},
+  {t:'Precio',q:'Activo Fijo',d:'Captura el valor del equipo; el tabulador propone el precio y Activo Fijo lo autoriza, en CICLA o con el botón del correo.',p:'Día 1',doc:'Precio autorizado',m:'',w:'cicla'},
+  {t:'Bazar',q:'Colaboradores de la ciudad',d:'El equipo aparece en el Bazar de CICLA solo para quienes tienen cuenta en esa ciudad, con 1 día de prioridad para su clínica.',p:'Días 1 a 3',doc:'',m:'',w:'cicla'},
+  {t:'Apartado',q:'Comprador',d:'Con su cuenta confirmada aparta el equipo y acepta el formato SGC-N4-60. En ese momento deja de verse en el Bazar.',p:'Días 1 a 3 · al instante',doc:'Formato SGC-N4-60 aceptado',m:'Comprador: datos para transferir',w:'cicla'},
+  {t:'Transferencia',q:'Comprador',d:'Transfiere y sube su comprobante en Mis compras.',p:'1 día hábil (días 3 a 4)',doc:'Comprobante',m:'Ingresos',w:'cicla'},
+  {t:'Validación',q:'Ingresos',d:'Confirma en qué cuenta llegó la transferencia o avisa si no la encuentra.',p:'Día 4 · mismo día',doc:'Pago confirmado',m:'Facturación y comprador',w:'cicla'},
+  {t:'Factura',q:'Facturación',d:'Emite la factura a público en general y la adjunta.',p:'Día 5',doc:'Factura',m:'Ingeniero y comprador',w:'cicla'},
+  {t:'Entrega',q:'Ingeniero de Sistemas',d:'Agenda la cita, entrega con identificación y foto, y el expediente queda cerrado.',p:'Día 5',doc:'Acta de entrega con foto',m:'Comprador: cita y encuesta',w:'cicla'}];
+const VIAJE_SAL=[['Reutilizar','Sistemas lo propone en el diagnóstico y Activo Fijo da el visto bueno','Acta de reasignación'],['Bajar precio o subasta','Activo Fijo decide a los 3 días sin venta; una ronda de 2 días','Nuevo precio'],['Donar','Activo Fijo elige la donataria; Sistemas entrega y Fiscal revisa','Factura de la donataria y acta de recepción'],['Destruir','No enciende o no tuvo comprador; Activo Fijo aprueba','Certificado de destrucción con manejo ambiental']];
+VIEWS.viaje=()=>`<div><h1>Viaje del usuario</h1><p class="sub">El camino de un equipo desde la alerta hasta su salida: <b>máximo una semana</b> del diagnóstico a la entrega. Cada paso tiene un responsable, un plazo, un documento y un aviso por correo a quien sigue. Todo pasa dentro de CICLA; desde Humand solo se entra con el ícono de la herramienta.</p></div>
   <div class="vj">${VIAJE.map((x,k)=>`<div class="vj-s ${x.w}"><div class="vj-n">${k+1}</div><b>${x.t}</b><div class="vj-q">${esc(x.q)}</div><p>${esc(x.d)}</p><div class="vj-m"><span>⏱ ${esc(x.p)}</span>${x.doc?`<span>📄 ${esc(x.doc)}</span>`:''}${x.m?`<span>✉ Avisa a: ${esc(x.m)}</span>`:''}</div></div>`).join('')}</div>
   <div class="card"><h2>Si no se vende o no funciona</h2><p class="note">El orden es reutilizar, vender, donar y destruir. Ninguna salida se cierra sin su documento.</p><div class="vj vj2">${VIAJE_SAL.map(([t,d,doc])=>`<div class="vj-s sal"><b>${t}</b><p>${esc(d)}</p><div class="vj-m"><span>📄 ${esc(doc)}</span></div></div>`).join('')}</div></div>
   <div class="card"><h2>Seguir un equipo real</h2><p class="note">Abre el expediente de un equipo para ver su avance, sus documentos y su bitácora.</p><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${['PUBLICADO','PAGO','DEPOSITO','FACTURA','ENTREGA','ENTREGADO','REUSADO','DONADO','DESTRUIDO'].map(p=>S.items.find(e=>e.p===p)).filter(Boolean).map(e=>`<span class="btn sm" data-eq="${e._i}">${pill(e.p)} ${esc(e.ID_ACTIVO)}</span>`).join('')}</div></div>`;
@@ -683,7 +720,7 @@ VIEWS.config=()=>{const K=C();const n=(id,v,step,suf)=>`<input type="number" id=
     <h2 style="margin-top:16px">Cuenta para transferencia</h2><p class="note">Datos que recibe el comprador por correo y en Mis compras al apartar. Ingresos indica cuál de sus cuentas usar.</p><div class="form" style="margin-top:10px">
     ${[['banco','Banco'],['titular','Titular'],['clabe','CLABE'],['concepto','Concepto']].map(([k,l])=>row(l,`<input type="text" data-cfgt="banco.${k}" value="${esc(K.banco[k])}" style="width:220px">`)).join('')}</div></div>
    <div class="card"><h2>Reglas de venta</h2><div class="form" style="margin-top:10px">
-    ${row('Máximo de equipos por persona al año',n('max',K.max,1,'0 = sin límite'))}${row('Días de prioridad para la clínica',n('prio',K.prio,1,'días'))}</div>
+    ${row('Máximo de equipos por persona al año',n('max',K.max,1,'0 = sin límite'))}${row('Días de prioridad para la clínica',n('prio',K.prio,1,'días'))}${row('Rondas de baja de precio o subasta',n('rondas',K.rondas??1,1,'antes de donar o destruir'))}</div>
     <h2 style="margin-top:16px">Tiempos meta por área</h2><div class="form" style="margin-top:10px">${Object.keys(K.sla).map(a=>row(AREAS[a],n('sla.'+a,K.sla[a],1,'días'))).join('')}</div></div>
   </div>
   <div class="grid g2">
