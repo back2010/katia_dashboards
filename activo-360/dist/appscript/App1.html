@@ -24,13 +24,15 @@ const VIDA={'Escritorio':5,'Laptop':3,'Monitor':5,'Diadema':2,'Hub USB-C':3,'Mem
 const defaultCfg=()=>({tab:{opt:{A:{min:50,d:30,dc:20},B:{min:30,d:50,dc:30},C:{min:0,d:70,dc:40}},vb:{Escritorio:1384,Laptop:1384},resid:10,
     pen:{lento:25,estB:20,estC:40,puertos:15,monF:15,noMon:25,perif:10,noDisk:20,cpu:10,gen:10,ram:10}},pmax:{'Escritorio':800,'Laptop':1000},ded:{i3:150,genOld:100,ram4:80,hdd:50,noDisk:150,monF:100,noMon:250,noPerif:50,noCharger:100,anio:50},piso:150,aptos:.4,
   acc:{'Monitor':250,'Diadema':50,'Hub USB-C':60,'Memoria USB':20,'Divisor de pantalla':80},est:{A:1,B:.85,C:.7},lento:.85,puertos:.9,
-  meta:.7,sla:{SIS:3,AF:1,ING:2,FAC:2,FIS:5},prio:3,max:2,
-  plazo:{pago:1,reintento:1,sinVenta:15,subasta:5,donFact:10},subastaMin:.5,
+  meta:.7,sla:{SIS:1,AF:1,ING:1,FAC:1,FIS:2},prio:1,max:2,rondas:1,ver:2,
+  plazo:{pago:1,reintento:1,sinVenta:3,subasta:2,donFact:5},subastaMin:.5,
   correos:{AF:'',ING:'',FAC:'',FIS:''},enviar:true,
   banco:{banco:'Por configurar',titular:'Salud Digna, A.C.',clabe:'Por configurar',concepto:'Folio de la venta'},
   kg:{'Escritorio':12,'Laptop':2.2,'Monitor':4.5,'Diadema':.2,'Hub USB-C':.15,'Memoria USB':.02,'Divisor de pantalla':.3},
   donatarias:['Escuela Primaria Federal (SEP) · donataria autorizada','DIF Municipal · donataria autorizada','Casa Hogar comunitaria A.C. · donataria autorizada','Centro Comunitario de Capacitación A.C. · donataria autorizada']});
 const C=()=>S.cfg;
+/* Tiempos de dic 2026: todo el proceso en máximo una semana. Actualiza estados guardados con los tiempos anteriores. */
+function migCfg(){const K=S?.cfg;if(!K||(K.ver||1)>=2)return;Object.assign(K.sla,{SIS:1,AF:1,ING:1,FAC:1,FIS:2});Object.assign(K.plazo,{pago:1,reintento:1,sinVenta:3,subasta:2,donFact:5});K.prio=1;K.rondas=1;K.ver=2}
 const MAIL_FAC='cfdifacturacion@salud-digna.org';
 const AREAS={AF:'Activo Fijo',ING:'Ingresos',FAC:'Facturación',FIS:'Fiscal (Jurídico)',SIS:'Sistemas (ingeniero de clínica)',COM:'Comprador',COL:'Comprador'};
 const RT={
@@ -71,6 +73,9 @@ Object.defineProperty(window,'HOLD',{get:()=>S?.cfg?.plazo?.pago??2});Object.def
 const AS_COLS=()=>DATA.appsheet.cols;
 const AS_REQ=['CENTRO DE TRABAJO','AREA','ESTATUS','MARCA','MODELO','INSTALACION','# DE SERIE'];
 const AS_VIVOS=['ACTIVO','RESGUARDO','PLAN DE RENOVACION / ENVIADO A CSI',''];
+/* Estatus del inventario de Sistemas (AppSheet): operativo entra al ciclo; mantenimiento o garantía no generan alerta;
+   almacenado es prioridad (equipo detenido); destrucción, venta, donación y transferencia quedan como historial. */
+const stInv=s=>{s=nkey(s);if(!s||/ACTIV|OPERAT|PLAN DE RENOV/.test(s))return'vivo';if(/MANTEN|GARANT/.test(s))return'pausa';if(/ALMACEN|RESGUARD/.test(s))return'almacen';return'hist'};
 const ASP={'ACTIVO':'p-ok','PLAN DE RENOVACION / ENVIADO A CSI':'p-info','RESGUARDO':'p-warn','VENDIDO':'p-sd','DESTRUIDO':'p-mut','TRANSFERIDO':'p-mut','DONADO':'p-sd'};
 const aspill=s=>`<span class="pill ${ASP[s]||'p-mut'}" title="Estatus en el inventario">${esc(s==='PLAN DE RENOVACION / ENVIADO A CSI'?'Plan de renovación':s?s.charAt(0)+s.slice(1).toLowerCase():'Sin estatus')}</span>`;
 const asObjs=t=>t.rows.map(r=>{const o={};t.cols.forEach((c,i)=>o[c]=r[i]??'');return o});
@@ -92,7 +97,7 @@ function mapAS(rows,name){
     const st=nkey(raw['ESTATUS']),serie=raw['# DE SERIE'].trim(),clin=raw['CENTRO DE TRABAJO'].replace(/\s+/g,' ').trim();
     let fa=normDate(g(r,'INSTALACION'),mdy);if(!fa||fa<'2000'){const gw=normDate(g(r,'FIN DE GARANTIA'),mdy);fa=gw&&gw>'2003'?addY(gw,-3):null}
     if(!serie||!clin||!fa){bad++;return}
-    if(!AS_VIVOS.includes(st)||seen.has(serie)){prev.push(raw);return}seen.add(serie);
+    if(stInv(st)==='hist'||seen.has(serie)){prev.push(raw);return}seen.add(serie);
     const c=dir[nkey(clin)],t=tipoAS(raw['DISPOSITIVO']),cpu=raw['PROCESADOR'];
     const ing=String(raw['USUARIO']).trim()||topU(nkey(clin))||'Ingeniero de Sistemas';
     inv.push({ID_ACTIVO:serie,NUM_SERIE:serie,CLINICA:clin,MUNICIPIO:c?.m||clin.split(' ')[0],ESTADO:c?.e||'',ZONA:c?.z||raw['ZONA'],DIVISION:raw['ZONA']||c?.dv||'',
@@ -178,9 +183,23 @@ function syncSheet(){syncFeed(true)}
 
 /* ---------- Estado ---------- */
 let S;
-const due=e=>addY(e.FECHA_ADQUISICION,+e.VIDA_UTIL_ANIOS||VIDA[e.TIPO_EQUIPO]||5);
-function baseSt(e){const d=diff(S.today,due(e));return d<=0?'VENCIDO':d<=90?'ALERTA':'VIGENTE'}
-const soon=e=>diff(S.today,due(e))<=90;
+/* Vida útil: 5 años desde el lanzamiento del procesador (computadoras). Sin procesador reconocible, desde la instalación. */
+const LYC={};
+function launchYear(cpu){const s=String(cpu||'');if(s in LYC)return LYC[s];let y=null,m=s.match(/Core\s*Ultra\s*\d\s*(\d)\d{2}/i);
+  if(m)y=+m[1]>=2?2024:2023;
+  else if((m=s.match(/(\d{1,2})th Gen/i)||s.match(/i[3579]-(\d{4,5})/i))){const d=m[1],g=d.length<=2?+d:d.length===5||d[0]==='1'?+d.slice(0,2):+d[0];
+    y=({2:2011,3:2012,4:2013,5:2015,6:2015,7:2017,8:2017,9:2018,10:2020,11:2021,12:2022,13:2023,14:2023})[g]||null}
+  else if((m=s.match(/Ryzen\s*\d\s*(?:PRO\s*)?(\d)\d{2,3}/i)))y=({1:2017,2:2018,3:2019,4:2020,5:2021,6:2022,7:2023,8:2024})[m[1]]||null;
+  else if(/\bA\d{1,2}\b|A\d-|PRO A\d/i.test(s))y=2016;
+  return LYC[s]=y}
+const lanzamiento=e=>['Escritorio','Laptop'].includes(e.TIPO_EQUIPO||'Escritorio')?launchYear(e.PROCESADOR):null;
+const due=e=>{const ly=lanzamiento(e);return ly?`${ly+5}-01-01`:addY(e.FECHA_ADQUISICION,+e.VIDA_UTIL_ANIOS||VIDA[e.TIPO_EQUIPO]||5)};
+const pausa=e=>stInv(e.AS_ESTATUS)==='pausa',almacen=e=>stInv(e.AS_ESTATUS)==='almacen';
+function baseSt(e){if(pausa(e))return'VIGENTE';const d=diff(S.today,due(e));return d<=0?'VENCIDO':d<=90?'ALERTA':'VIGENTE'}
+const soon=e=>!pausa(e)&&diff(S.today,due(e))<=90;
+/* Con plan anual guardado, la alerta preventiva llega por fase (30 días antes de que empiece la fase de su clínica). */
+const faseDe=e=>S.plan?.F?.find(f=>f.clinicas.includes(e.CLINICA))||null;
+const prevAlert=e=>{if(e.p||pausa(e))return false;if(baseSt(e)==='VENCIDO')return true;const f=faseDe(e);return f&&due(e).slice(0,4)<=String(S.plan.y)?diff(S.today,f.ini)<=30:soon(e)};
 const stOf=e=>e.p||baseSt(e);
 const tipo=e=>e.TIPO_EQUIPO||'Escritorio';
 function freshItems(inv){STATIC=new Set([...Object.keys(inv[0]||{}),'_i','TIPO_EQUIPO']);return inv.map((x,i)=>({...x,TIPO_EQUIPO:/escrit/i.test(x.TIPO_EQUIPO||'Escritorio')?'Escritorio':x.TIPO_EQUIPO,_i:i,p:null,dx:null,price:null,pub:null,buyer:null,pay:null,fac:null,destD:null,hist:[]}))}
@@ -222,7 +241,7 @@ const ROLES={admin:'Administrador',af:'Activo Fijo',ingr:'Ingresos',fac:'Factura
 const AREA=()=>S&&S.role&&S.role!=='admin'&&S.role!=='ing'&&ROLES[S.role]?S.role:null;
 const mine=e=>{const g=engCur();return!g||g.clinicas.includes(e.CLINICA)};
 const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','inventario','salidas','panel','reuso','donacion','destruccion','seguimiento','clinicas','alertas'],
-  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','viaje'],com:['bazar','compras','cuenta']};
+  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','plan','viaje'],com:['bazar','compras','cuenta']};
 const ROLE_CAT={fac:'Facturación',fis:'Fiscal (Jurídico)',af:'Activo Fijo',ingr:'Ingresos',dir:'—',com:'—'};
 function setRole(r,id){S.role=r;S.asEng=r==='ing'?id:null;S.engClinic=null;S.dxId=null;closeDrawer();go(ROLE_V[r]?ROLE_V[r][0]:'pend')}
 function paintViewAs(){const el=$('#viewas');if(!el)return;const L=engList(),v=ING()?S.asEng:AREA()?'area:'+AREA():'admin';
@@ -382,10 +401,10 @@ function seed(){
   let k=0;const take=n=>V.slice(k,k+=n);
   take(4).forEach((e,i)=>at(i===0?2:0,()=>{mk(e,i===3?{estetica:'B'}:{});e.p='PRECIO';const r=newReq('PRECIO',e,{amount:e.price.sug});if(i===0){r.rem=1;r.last=addD(S.today,1)}}));
   // publicados; los de más de 15 días ya tienen la pregunta en la bandeja de Activo Fijo
-  [2,5,9,12,16,21].forEach(dd=>{const[e]=take(1);if(!e)return;at(dd,()=>{mk(e,dd>10?{estetica:'B'}:{});e.p='PUBLICADO';e.pub=S.today;H(e,'Precio autorizado por Activo Fijo y publicado en Bazar (Humand)','AF');
-    if(dd>=15){go_(15);const r=newReq('DECISION',e,{amount:e.price.aut});if(dd>18){r.rem=3;r.esc=true;r.last=addD(S.today,5)}}})});
+  [1,1,2,2,4,5].forEach(dd=>{const[e]=take(1);if(!e)return;at(dd,()=>{mk(e,dd>3?{estetica:'B'}:{});e.p='PUBLICADO';e.pub=S.today;H(e,'Precio autorizado por Activo Fijo y publicado en el Bazar de CICLA','AF');
+    if(dd>=3){go_(3);const r=newReq('DECISION',e,{amount:e.price.aut});if(dd>4){r.rem=3;r.esc=true;r.last=addD(S.today,5)}}})});
   // precio ajustado por Activo Fijo hace 6 días
-  take(1).forEach(e=>at(21,()=>{mk(e);e.p='PUBLICADO';e.pub=S.today;H(e,'Publicado en Bazar','AF');go_(15);pastReq('DECISION',e,S.today,0,e.price.aut);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;H(e,`Sin venta en 15 días · Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF')}));
+  take(1).forEach(e=>at(5,()=>{mk(e);e.p='PUBLICADO';e.pub=S.today;H(e,'Publicado en Bazar','AF');go_(3);pastReq('DECISION',e,S.today,0,e.price.aut);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;H(e,`Sin venta en 3 días · Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF')}));
   // subasta abierta con una oferta
   take(1).forEach(e=>at(19,()=>{mk(e,{estetica:'C'});e.p='PUBLICADO';e.pub=S.today;go_(16);pastReq('DECISION',e,S.today,1,e.price.aut);go_(1);startAuction(e,e.price.aut*C().subastaMin);go_(1);e.auc.bids.push({who:acc(3).nombre,uid:acc(3).id,amount:r50(e.auc.min+100),d:S.today})}));
   // en firmas, pago, Ingresos
@@ -457,7 +476,7 @@ function tick(days){MUTE++;try{
   save();render();toast(`Cierre del día ${fd(S.today)} · recordatorios enviados`);
 }
 /* Alerta preventiva por correo al ingeniero: equipos que cumplen 5 años en 3 meses o menos (una vez por equipo). */
-function avisoPreventivo(){const by={};S.items.filter(e=>!e.p&&soon(e)&&!e.aviso).forEach(e=>{const g=engOf(e);if(!g)return;(by[g.id]??={g,l:[]}).l.push(e)});
+function avisoPreventivo(){const by={};S.items.filter(e=>prevAlert(e)&&!e.aviso).forEach(e=>{const g=engOf(e);if(!g)return;(by[g.id]??={g,l:[]}).l.push(e)});
   Object.values(by).forEach(({g,l})=>{l.forEach(e=>e.aviso=S.today);const cl=[...new Set(l.map(e=>tCase(e.CLINICA)))];
     mailTo(g.correo||'Sistemas · '+tCase(g.nombre),`[CICLA] Alerta preventiva: ${l.length} equipo${l.length>1?'s':''} por sustituir`,[`${tCase(g.nombre)||'Ingeniero'}: según el inventario de Sistemas (AppSheet), ${l.length} equipo${l.length>1?'s cumplen':' cumple'} su vida útil en 3 meses o menos en ${cl.join(', ')}.`,'Cuando llegue el reemplazo, confirma en CICLA y haz el diagnóstico.'],[{t:'Ver mis equipos',a:'vista=misequipos'}],l[0],'SIS')})}
 
@@ -466,12 +485,12 @@ const KEY='cicla-v1';let SAVE_ERR=0;
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));SAVE_ERR=0}catch(e){if(!SAVE_ERR++)toast(GAS?'Este navegador no pudo guardar una copia local; tus cambios sí quedan en la hoja.':'No se pudo guardar en este navegador: libera espacio o usa la versión publicada.')}
   try{const f={};for(const k in FOTOS)if(!k.startsWith('_'))f[k]=FOTOS[k];localStorage.setItem(KEY+'-fotos',JSON.stringify(f))}catch(e){}}
 function save(){fotosOut();saveLocal();push()}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');try{Object.assign(FOTOS,JSON.parse(localStorage.getItem(KEY+'-fotos')||'{}'))}catch(e){}if(s&&s.items&&s.ast&&s.cfg&&s.mails&&s.prev&&s.cuentas){S=s;if(!S.cfg.tab)S.cfg.tab=defaultCfg().tab;invSeq=Math.max(40000,...S.ast.map(a=>+a.inv.slice(3)))}else init()}catch(e){init()}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');try{Object.assign(FOTOS,JSON.parse(localStorage.getItem(KEY+'-fotos')||'{}'))}catch(e){}if(s&&s.items&&s.ast&&s.cfg&&s.mails&&s.prev&&s.cuentas){S=s;migCfg();if(!S.cfg.tab)S.cfg.tab=defaultCfg().tab;invSeq=Math.max(40000,...S.ast.map(a=>+a.inv.slice(3)))}else init()}catch(e){init()}}
 
 /* ---------- Estado compartido ---------- */
 /* Publicado en Apps Script: el proceso (no el inventario) vive en la pestaña "Estado" de la hoja, así todos ven lo mismo y el Bazar
    se actualiza solo. Abierto como archivo: se comparte entre pestañas del mismo navegador. Las fotos se guardan aparte. */
-const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample'];
+const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample','plan'];
 const UI_K=['role','asEng','view','engClinic','dxId','dxDraft','invQ','invClin','invSt','invAs','invPage','segArea','segQ','mailTab','salTab','regTab','bzCity','ctaModo','ctaDraft','panMore','engEdit','engSel','engQ','meqClin','mod'];
 let STATIC=null;const staticKeys=()=>STATIC||(STATIC=new Set([...Object.keys(base0().inv[0]||{}),'_i','TIPO_EQUIPO']));
 const FOTOS={};let FOTO_Q=[];
@@ -483,7 +502,7 @@ function fotoOf(v){if(!v)return'';if(!String(v).startsWith('ref:'))return v;cons
 function exportShared(){const o={v:2},K=staticKeys(),id=i=>S.items[i]?.ID_ACTIVO;SH.forEach(k=>o[k]=S[k]);o.items={};
   S.items.forEach(e=>{const p={};let any=false;for(const k in e){if(K.has(k))continue;const v=e[k];if(v==null||(Array.isArray(v)&&!v.length))continue;p[k]=v;any=true}if(any)o.items[e.ID_ACTIVO]=p});
   o.reqs=S.reqs.map(r=>({...r,eq:id(r.eq)}));o.mails=S.mails.map(m=>({...m,eq:m.eq==null?null:id(m.eq)}));return o}
-function importShared(o){const K=staticKeys(),ix={};SH.forEach(k=>{if(k in o)S[k]=o[k]});
+function importShared(o){const K=staticKeys(),ix={};SH.forEach(k=>{if(k in o)S[k]=o[k]});migCfg();
   S.items.forEach(e=>{ix[e.ID_ACTIVO]=e;for(const k in e)if(!K.has(k))delete e[k];Object.assign(e,{p:null,dx:null,price:null,pub:null,buyer:null,pay:null,fac:null,destD:null,hist:[]})});
   Object.entries(o.items||{}).forEach(([id,p])=>{if(ix[id])Object.assign(ix[id],JSON.parse(JSON.stringify(p)))});
   const back=id=>ix[id]?._i;S.reqs=(o.reqs||[]).map(r=>({...r,eq:back(r.eq)})).filter(r=>r.eq!=null);S.mails=(o.mails||[]).map(m=>({...m,eq:m.eq==null?null:(back(m.eq)??null)}))}
@@ -552,8 +571,8 @@ const legend=items=>`<div class="legend">${items.map(([c,l])=>`<span><i style="b
 /* ---------- Navegación ---------- */
 const N_PEND=['pend','Mis pendientes'],N_EQ=['inventario','Equipos'],N_SAL=['salidas','Salidas sin venta'],N_PAN=['panel','Panel'],N_REG=['reglas','Reglas'],N_VENT=['seguimiento','Ventas'];
 const NAVS={
- admin:[N_PEND,N_EQ,['bazar','Bazar'],N_SAL,N_PAN,N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
- ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['viaje','Viaje del usuario']],
+ admin:[N_PEND,['plan','Plan anual'],N_EQ,['bazar','Bazar'],N_SAL,N_PAN,N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
+ ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['plan','Plan anual'],['viaje','Viaje del usuario']],
  com:[['bazar','Bazar'],['compras','Mis compras'],['cuenta','Mi cuenta']]};
 /* pantallas de trabajo que no están en el menú: a qué entrada pertenecen */
 const PARENT={ingeniero:'pend',facturacion:'pend',fiscal:'pend',alertas:'pend',reuso:'salidas',donacion:'salidas',destruccion:'salidas',config:'reglas',ingenieros:'reglas',correosCfg:'reglas',cuentas:'reglas',clinicas:'inventario',seguimiento:'inventario'};
@@ -583,8 +602,8 @@ const after={},VIEWS={};
 function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push({t,info:!!info,items:items.sort((a,b)=>(b.late-a.late)||(b.days-a.days))})};
   const rq=(type,t,btn,act,what)=>add(t,S.reqs.filter(q=>q.state==='Pendiente'&&q.type===type&&S.items[q.eq]).map(q=>{const e=S.items[q.eq];return{e,what:typeof what==='function'?what(e,q):what,days:reqDays(q),late:!slaOk(q),meta:slaOf(q),btn,act:act==='req'?{req:q.id}:act,extra:q.amount!=null?money2(q.amount):''}}));
   if(r==='ing'){const my=S.items.filter(e=>all||mine(e)),K=C();
-    const byC={};my.filter(e=>!e.p&&soon(e)).forEach(e=>(byC[e.CLINICA]??=[]).push(e));
-    add('Alerta preventiva · equipos por sustituir',Object.values(byC).flat().sort((a,b)=>due(a)<due(b)?-1:1).slice(0,12).map(e=>({e,what:baseSt(e)==='VENCIDO'?`Cumplió 5 años el ${fd(due(e))}. ¿Ya llegó el equipo nuevo?`:`Cumple 5 años el ${fd(due(e))}. Cuando llegue el equipo nuevo, confírmalo aquí`,days:0,late:false,btn:'Ya llegó el reemplazo',act:{arr:e._i}})),true);
+    const byC={};my.filter(prevAlert).forEach(e=>(byC[e.CLINICA]??=[]).push(e));
+    add('Alerta preventiva · equipos por sustituir',Object.values(byC).flat().sort((a,b)=>due(a)<due(b)?-1:1).slice(0,12).map(e=>({e,what:`${faseDe(e)?'Fase '+faseDe(e).k+' del plan · ':''}${almacen(e)?'Almacenado · ':''}${baseSt(e)==='VENCIDO'?`Su procesador cumplió 5 años (${fd(due(e))}). ¿Ya llegó el equipo nuevo?`:`Su procesador cumple 5 años el ${fd(due(e))}. Cuando llegue el equipo nuevo, confírmalo aquí`}`,days:0,late:false,btn:'Ya llegó el reemplazo',act:{arr:e._i}})),true);
     add('Falta diagnóstico',my.filter(e=>e.p==='CONFIRMADO').map(e=>{const t=sisTask(e);return{e,what:e.dxQ?`Activo Fijo pregunta: ${e.dxQ}`:'Revisa el equipo y llena el diagnóstico',days:t.days,late:!t.ok,meta:K.sla.SIS,btn:'Diagnosticar',act:{dx:e._i}}}));
     add('Entregas por agendar',my.filter(e=>e.p==='AGENDA').map(e=>{const q=curReq(e);return{e,what:`Pagado y facturado. Propón fecha y hora a ${String(e.buyer||'').split(' · ')[0]}`,days:q?reqDays(q):0,late:q?!slaOk(q):false,meta:K.sla.SIS,btn:'Agendar',act:{eng:e.CLINICA}}}));
     add('Entregas agendadas',my.filter(e=>e.p==='ENTREGA').map(e=>({e,what:`Cita el ${fd(e.cita?.d)} a las ${e.cita?.h||''} con ${String(e.buyer||'').split(' · ')[0]}`,days:e.cita?Math.max(0,diff(e.cita.d,S.today)):0,late:!!e.cita&&e.cita.d<S.today,btn:'Registrar entrega',act:{del:e._i}})));

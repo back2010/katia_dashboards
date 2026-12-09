@@ -49,7 +49,10 @@ Demo funcional del proyecto LAI (Líderes de Alto Impacto) de Salud Digna. Su ob
 
 ## Reglas de negocio que no deben cambiarse sin consultarlo
 
-- **Vida útil:** `INSTALACION + 5 años` (CPU). Alerta 3 meses antes.
+- **Vida útil (dic 2026):** computadoras, **5 años desde el lanzamiento del procesador** (`launchYear`: generación Intel, serie Ryzen, Core Ultra, AMD A); si no se reconoce el procesador, `INSTALACION + 5 años`. Monitores y accesorios siguen por instalación.
+- **Plan anual de renovación** (`VIEWS.plan`, admin y Dirección): equipos que cumplen en el año, repartidos en 3 a 6 fases equilibradas, clínicas completas por fase, primero las que tienen equipo almacenado. Al guardarlo (`S.plan`, compartido), cada ingeniero recibe sus fases por correo y la alerta preventiva sale 30 días antes de su fase. Los equipos ya vencidos siempre alertan.
+- **Estatus del inventario (`stInv`):** operativo o activo entra al ciclo; mantenimiento o espera de garantía no alerta; almacenado o resguardo es prioridad; destrucción, venta, donación y transferencia son historial.
+- **Tiempos (dic 2026): máximo una semana** del diagnóstico a la entrega. Diagnóstico y precio el día 1; Bazar días 1 a 3 (1 día de prioridad para la clínica); transferencia 1 día hábil; Ingresos, Facturación y entrega 1 día cada uno. Sin venta a los 3 días: una ronda de 2 días (baja de precio o subasta) y luego donar o destruir. `migCfg` actualiza estados guardados con los tiempos anteriores.
 - **Tabulador de precios (equipo de cómputo, v10):** el diagnóstico da el % de vida útil (100 menos puntos por cada falla, editables). Opción A ≥50% (30% de descuento, 20% adicional al colaborador), B 30–49% (50% y 30%), C ≤29% (70% y 40%). Precio con dcto. = valor en libros × (1 − %); precio colaborador = ese precio × (1 − % colaborador). El Bazar muestra ambos y se cobra el de colaborador. Valor en libros: columna `VALOR_LIBROS` si existe; si no, `COSTO_ADQUISICION` depreciado en línea recta (mínimo 10%); si tampoco hay costo, valor de referencia ($1,384). Accesorios siguen con su precio máximo. La clave de `localStorage` es `cicla-v1`.
 - **Estatus de AppSheet al cargar:**
   - ACTIVO y RESGUARDO entran al ciclo normal.
