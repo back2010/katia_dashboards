@@ -294,6 +294,7 @@ const slaOk=r=>reqDays(r)<=slaOf(r);
 const slaPill=r=>r.sis?(r.ok?`<span class="pill p-ok">En tiempo · meta ${C().sla.SIS} d</span>`:`<span class="pill p-bad">Fuera de tiempo · meta ${C().sla.SIS} d</span>`):r.state==='Pendiente'?(slaOk(r)?`<span class="pill p-ok">En tiempo · meta ${slaOf(r)} d</span>`:`<span class="pill p-bad">Fuera de tiempo · meta ${slaOf(r)} d</span>`):(slaOk(r)?'<span class="pill p-ok">En tiempo</span>':'<span class="pill p-bad">Fuera de tiempo</span>');
 function canBuy(e,u){const K=C();u=u||curUser();if(!u)return{ok:false,msg:'Inicia sesión para comprar'};if(!u.conf)return{ok:false,msg:'Confirma tu correo para poder comprar'};
   const n=S.items.filter(x=>x.buyerId===u.id&&x.sale&&diff(x.sale.start,S.today)<365&&(FROZEN.includes(x.p)||SOLD.includes(x.p))).length;
+  if(u.prueba)return{ok:true};
   if(K.max&&n>=K.max)return{ok:false,msg:`Límite de ${K.max} equipos por persona al año`};
   if(e.p==='PUBLICADO'&&diff(e.pub||S.today,S.today)<K.prio&&nkey(u.clinica)!==nkey(e.CLINICA))return{ok:false,msg:`Prioridad para el personal de ${tCase(e.CLINICA)} hasta el ${fd(addD(e.pub,K.prio))}`};
   return{ok:true}}
@@ -498,7 +499,7 @@ function pull(){if(!GAS||!SYNC.ready||SYNC.busy||SYNC.dirty)return;google.script
 function fresh(fn){if(!GAS||!SYNC.ready){fn();return}google.script.run.withSuccessHandler(r=>{if(r&&!r.same&&r.json)adoptServer(r);fn()}).withFailureHandler(()=>fn()).getEstado(SYNC.v)}
 /* Arranque con la hoja: si ya hay estado, se carga; si es la primera vez, se sube el actual. */
 function estadoInit(){if(!GAS||SYNC.init)return;SYNC.init=1;google.script.run.withSuccessHandler(r=>{SYNC.ready=true;
-    if(r&&r.v>0&&r.json){SYNC.v=r.v;try{importShared(JSON.parse(r.json))}catch(e){}saveLocal();render()}else{SYNC.v=r?r.v:0;pushNow()}
+    if(r&&r.v>0&&r.json){SYNC.v=r.v;try{importShared(JSON.parse(r.json))}catch(e){}if(!(S.cuentas||[]).some(x=>x.email===PRUEBA.email)){cuentaPrueba();pushNow()}saveLocal();render()}else{SYNC.v=r?r.v:0;pushNow()}
     if(SYNC.q){const q=SYNC.q;SYNC.q='';setTimeout(()=>runAct(q),100)}
     setInterval(pull,5000);syncBadge()}).withFailureHandler(err=>{SYNC.err++;syncBadge();toast('No se pudo leer el estado compartido: '+(err&&err.message||err))}).getEstado(-1)}
 /* Re-dibuja sin interrumpir a quien está escribiendo; si tiene abierto un equipo del Bazar que ya se apartó, se lo avisa. */
@@ -581,7 +582,7 @@ function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push(
   const rq=(type,t,btn,act,what)=>add(t,S.reqs.filter(q=>q.state==='Pendiente'&&q.type===type&&S.items[q.eq]).map(q=>{const e=S.items[q.eq];return{e,what:typeof what==='function'?what(e,q):what,days:reqDays(q),late:!slaOk(q),meta:slaOf(q),btn,act:act==='req'?{req:q.id}:act,extra:q.amount!=null?money2(q.amount):''}}));
   if(r==='ing'){const my=S.items.filter(e=>all||mine(e)),K=C();
     const byC={};my.filter(e=>!e.p&&soon(e)).forEach(e=>(byC[e.CLINICA]??=[]).push(e));
-    add('Equipos por sustituir',Object.entries(byC).map(([c,l])=>{const v=l.filter(e=>baseSt(e)==='VENCIDO').length;return{title:tCase(c),sub:`${l.length} equipo${l.length>1?'s':''}: ${v} ya cumplieron 5 años, ${l.length-v} los cumplen en 3 meses o menos`,what:'Cuando llegue el equipo nuevo, confirma para empezar el diagnóstico',days:0,late:false,btn:'Ver clínica',act:{eng:c}}}),true);
+    add('Alerta preventiva · equipos por sustituir',Object.values(byC).flat().sort((a,b)=>due(a)<due(b)?-1:1).slice(0,12).map(e=>({e,what:baseSt(e)==='VENCIDO'?`Cumplió 5 años el ${fd(due(e))}. ¿Ya llegó el equipo nuevo?`:`Cumple 5 años el ${fd(due(e))}. Cuando llegue el equipo nuevo, confírmalo aquí`,days:0,late:false,btn:'Ya llegó el reemplazo',act:{arr:e._i}})),true);
     add('Falta diagnóstico',my.filter(e=>e.p==='CONFIRMADO').map(e=>{const t=sisTask(e);return{e,what:e.dxQ?`Activo Fijo pregunta: ${e.dxQ}`:'Revisa el equipo y llena el diagnóstico',days:t.days,late:!t.ok,meta:K.sla.SIS,btn:'Diagnosticar',act:{dx:e._i}}}));
     add('Entregas por agendar',my.filter(e=>e.p==='AGENDA').map(e=>{const q=curReq(e);return{e,what:`Pagado y facturado. Propón fecha y hora a ${String(e.buyer||'').split(' · ')[0]}`,days:q?reqDays(q):0,late:q?!slaOk(q):false,meta:K.sla.SIS,btn:'Agendar',act:{eng:e.CLINICA}}}));
     add('Entregas agendadas',my.filter(e=>e.p==='ENTREGA').map(e=>({e,what:`Cita el ${fd(e.cita?.d)} a las ${e.cita?.h||''} con ${String(e.buyer||'').split(' · ')[0]}`,days:e.cita?Math.max(0,diff(e.cita.d,S.today)):0,late:!!e.cita&&e.cita.d<S.today,btn:'Registrar entrega',act:{del:e._i}})));
@@ -611,7 +612,7 @@ after.pend=()=>{$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?se
   const F=curRole()==='admin'?[]:tasks().flat;
   $$('[data-tk]').forEach(b=>b.onclick=()=>{const a=F[+b.dataset.tk].act;if(a.req){openReq(a.req);return}if(a.reu!=null){fReuso(S.items[a.reu]);return}if(a.don!=null){fDonEnt(S.items[a.don]);return}if(a.rec!=null){fRecoleccion(S.items[a.rec]);return}if(a.cert!=null){fCert(S.items[a.cert]);return}if(a.eq!=null){openEq(a.eq);return}if(a.del!=null){openDelivery(a.del);return}if(a.clin){openClinic(a.clin);return}
     if(a.dx!=null){S.engClinic=S.items[a.dx].CLINICA;S.dxId=a.dx;if(S.dxDraft?.id!==a.dx)S.dxDraft=null;go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});return}
-    if(a.eng){S.engClinic=a.eng;S.dxId=null;go('ingeniero');return}if(a.tab)S.hmTab=a.tab;if(a.sal)S.salTab=a.sal;go(a.v)})};
+    if(a.eng){S.engClinic=a.eng;S.dxId=null;go('ingeniero');return}if(a.arr!=null){const e=S.items[a.arr];e.p='CONFIRMADO';H(e,'Reemplazo confirmado: llegó el equipo nuevo a la clínica','SIS');S.engClinic=e.CLINICA;S.dxId=e._i;S.dxDraft=null;save();go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});toast('Listo. Ahora haz el diagnóstico');return}if(a.tab)S.hmTab=a.tab;if(a.sal)S.salTab=a.sal;go(a.v)})};
 
 /* ================= SALIDAS SIN VENTA y REGLAS (pantallas con pestañas) ================= */
 function tabView(key,tabs,title,sub){const cur=tabs.some(t=>t[0]===S[key])?S[key]:(S[key]=tabs[0][0]);
@@ -1179,6 +1180,10 @@ const ciudades=()=>[...new Set(S.items.map(e=>e.MUNICIPIO).filter(Boolean))].sor
 const clinicasDe=c=>[...new Set(S.items.filter(e=>nkey(e.MUNICIPIO)===nkey(c)).map(e=>e.CLINICA))].sort();
 const enVenta=e=>['PUBLICADO','SUBASTA'].includes(e.p);
 const okMail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v||''));
+const PRUEBA={email:'prueba@cicla.mx',pw:'cicla2026'};
+/* Cuenta de prueba para que cualquiera vea el Bazar y haga una compra de ejemplo: sin límite de compras ni días de prioridad. */
+function cuentaPrueba(){S.cuentas??=[];let u=S.cuentas.find(x=>x.email===PRUEBA.email);if(!u){u={id:'U-prueba',nombre:'Cuenta de prueba',email:PRUEBA.email,emp:'',ciudad:'',clinica:'',hash:'',pw0:PRUEBA.pw,conf:true,tok:'',alta:S.today,prueba:true,demo:true};S.cuentas.unshift(u)}
+  if(!u.ciudad||!S.items.some(e=>nkey(e.MUNICIPIO)===nkey(u.ciudad))){const by={};S.items.filter(enVenta).forEach(e=>by[e.MUNICIPIO]=(by[e.MUNICIPIO]||0)+1);const c=Object.entries(by).sort((a,b)=>b[1]-a[1])[0]?.[0]||ciudades()[0];u.ciudad=c;u.clinica=clinicasDe(c)[0]||''}return u}
 function demoCuentas(){return ['Karla Méndez · Recepción',...BUYERS].map((b,k)=>{const n=b.split(' · ')[0],e=S.items[(k*97+11)%S.items.length];
   return{id:'U-demo'+k,nombre:n,email:n.toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').trim().replace(/\s+/g,'.')+'@demo.cicla',emp:k%2?String(104500+k):'',ciudad:e.MUNICIPIO,clinica:e.CLINICA,hash:'',conf:true,tok:'',alta:addD(S.today,-60),demo:true}})}
 /* La cuenta de ejemplo vive en la ciudad con más equipos en el Bazar. */
@@ -1192,7 +1197,7 @@ function confirmarCuenta(tok){const u=(S.cuentas||[]).find(x=>x.tok&&x.tok===tok
 const specOf=e=>`${e.PROCESADOR?esc(e.PROCESADOR)+' · '+e.RAM_GB+' GB · '+(e.dx?.disco==='retirado'?'sin disco':esc(e.ALMACENAMIENTO))+'<br>':''}${tipo(e)==='Escritorio'?(e.dx?.monitor==='no'?'Sin monitor':'Con monitor')+' · ':''}estética ${e.dx?.estetica||'A'}${e.dx?.acc?.length?' · incluye '+esc(e.dx.acc.join(', ').toLowerCase()):''}`;
 function bzCard(e,u){const cp=curPrice(e),cb=canBuy(e,u),f=fotoOf(e.dx?.foto);
   return `<div class="prod" data-bz="${e._i}" role="button" tabindex="0">${f?`<img class="bz-img" src="${f}" alt="">`:''}
-   <div class="row"><span class="pill ${cp.auction?'p-bad':e.price.adj?'p-warn':'p-sd'}">${cp.auction?'Subasta · cierra '+fd(e.auc.end):e.price.adj?'Bajó de precio':'Disponible'}</span></div>
+   <div class="bz-cl">📍 ${esc(tCase(e.CLINICA))}</div><div class="row"><span class="pill ${cp.auction?'p-bad':e.price.adj?'p-warn':'p-sd'}">${cp.auction?'Subasta · cierra '+fd(e.auc.end):e.price.adj?'Bajó de precio':'Disponible'}</span>${!cb.ok&&/Prioridad/.test(cb.msg)?`<span class="pill p-mut">Para ti desde el ${fd(addD(e.pub,C().prio))}</span>`:''}</div>
    <b>${esc(eqName(e))}</b><div class="spec">${specOf(e)}</div>
    <div>${!cp.auction&&e.price?.lista>cp.v?`<span class="list-pr">${money2(e.price.lista)}</span> `:''}<span class="price">${cp.auction?(cp.bids?'mejor oferta '+money(cp.v):'desde '+money(e.auc.min)):money2(cp.v)}</span> <span class="iva">IVA incluido</span></div>
    <div class="spec">Se recoge en <b>${esc(tCase(e.CLINICA))}</b></div><span class="btn ${cb.ok?'h':''}">${cb.ok?(cp.auction?'Ver y ofertar':'Ver y comprar'):'Ver detalle'}</span></div>`}
@@ -1204,7 +1209,7 @@ VIEWS.bazar=()=>{const u=curUser(),adm=curRole()==='admin';if(!u&&!adm)return cu
    ${adm?`<label class="note" for="bzc">Ciudad</label><select id="bzc">${cs.map(c=>`<option ${c===city?'selected':''}>${esc(c)}</option>`).join('')}</select>`:`<span class="note">${esc(u.nombre)}</span>`}</div>
    ${adm?'<p class="note">Vista de administrador: eliges la ciudad. Cada comprador solo ve la ciudad de su cuenta.</p>':''}
    ${u&&!u.conf&&!adm?`<div class="banner"><div style="flex:1 1 300px"><b>Confirma tu correo para poder comprar.</b> Te enviamos un enlace a ${esc(u.email)}.</div><button class="btn sm" id="bzrc">Reenviar correo</button>${!GAS?'<button class="btn sm" data-v="cuenta">Ver el correo (simulado)</button>':''}</div>`:''}
-   <p class="note">${L.length} equipo${L.length===1?'':'s'} disponible${L.length===1?'':'s'}${ap?` · ${ap} apartado${ap===1?'':'s'} en proceso de compra (no se muestran)`:''}. Se actualiza solo.</p>
+   <p class="note">${L.length} equipo${L.length===1?'':'s'} disponible${L.length===1?'':'s'} en ${new Set(L.map(e=>e.CLINICA)).size} clínica${new Set(L.map(e=>e.CLINICA)).size===1?'':'s'} de ${esc(tCase(city))}${ap?` · ${ap} apartado${ap===1?'':'s'} en proceso de compra (no se muestran)`:''}. Se actualiza solo.</p>
    <div class="prods">${L.map(e=>bzCard(e,u)).join('')||'<div class="card"><p class="note" style="margin:0">Por ahora no hay equipos disponibles en tu ciudad.</p></div>'}</div>
    <p class="note">Reglas: máximo ${C().max} equipos por persona al año · ${C().prio} días de prioridad para el personal de la clínica donde está el equipo · si no se vende en ${C().plazo.sinVenta} días puede bajar de precio o subastarse.</p>`};
 after.bazar=()=>{bindCuenta();$('#bzc')&&($('#bzc').onchange=ev=>{S.bzCity=ev.target.value;render()});$('#bzrc')&&($('#bzrc').onclick=()=>{mailConfirm(curUser());save();toast('Te reenviamos el correo de confirmación')});
@@ -1235,6 +1240,10 @@ function formatoDoc(e,amount,u){const s=e.sale||{};u=u||accById(e.buyerId)||{};c
    <div class="firma"><div><div class="sig">${s.acepta?'Aceptado '+fd(s.acepta):''}</div>Aceptación electrónica del comprador</div></div></div>`}
 
 /* ---------- Mis compras ---------- */
+/* Dónde va la compra y quién la tiene, para que el comprador vea si está detenida. */
+function enCurso(x){const W={PAGO:['Tú','transferir y subir tu comprobante',C().plazo.pago],DEPOSITO:['Ingresos','validar tu transferencia',C().sla.ING],FACTURA:['Facturación','emitir tu factura',C().sla.FAC],AGENDA:['Sistemas','agendar tu entrega',C().sla.SIS],ENTREGA:['Tú','recoger tu equipo en la clínica',0]}[x.p];if(!W)return'';
+  const r=curReq(x),d0=r?.created||[...x.hist].reverse()[0]?.d||S.today,dd=bizDiff(d0,S.today),tarde=W[2]&&dd>W[2];
+  return `<div class="enc ${tarde?'late':''}"><span>Ahora lo tiene: <b>${W[0]}</b> · ${W[1]}</span><span class="pill ${tarde?'p-bad':'p-ok'}">${dd} día${dd===1?'':'s'} hábil${dd===1?'':'es'}${W[2]?` · meta ${W[2]}`:''}${tarde?' · va tarde':''}</span></div>`}
 const surveyForm=x=>`<form class="card" data-sv="${x._i}" style="margin-top:8px;background:var(--surface2)"><b>¿Cómo fue tu experiencia?</b><div class="form" style="margin-top:8px">${['Proceso de compra','Tiempo de entrega','Estado del equipo'].map((l,k)=>`<div class="fld"><span class="lb">${l}</span><div class="seg">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="q${k}" value="${n}" ${n===5?'checked':''}>${n}</label>`).join('')}</div></div>`).join('')}<div class="fld"><label for="svc${x._i}">Comentario</label><input type="text" id="svc${x._i}" name="c" placeholder="Opcional"></div></div><button class="btn p" style="margin-top:8px">Enviar encuesta</button></form>`;
 VIEWS.compras=()=>{const u=curUser();if(!u)return cuentaForm();const b=C().banco;
   const mine=S.items.filter(x=>x.buyerId===u.id||(x.p==='SUBASTA'&&x.auc.bids.some(y=>y.uid===u.id)));
@@ -1243,6 +1252,7 @@ VIEWS.compras=()=>{const u=curUser();if(!u)return cuentaForm();const b=C().banco
    ${x.p==='SUBASTA'?`<p class="note">Tu oferta: <b>${money(Math.max(...x.auc.bids.filter(y=>y.uid===u.id).map(y=>y.amount)))}</b> · mejor oferta ${money(curPrice(x).v)} · cierra el ${fd(x.auc.end)}.</p>`:''}
    ${x.p==='PAGO'?`<div class="banner" style="margin-top:8px"><div style="flex:1 1 260px">${x.pay.rej?'<b style="color:var(--bad)">Ingresos no encontró tu transferencia.</b> Revisa el comprobante y vuelve a subirlo.<br>':''}<b>Transfiere ${money(x.pay.amount)}</b> · ${esc(b.banco)} · titular ${esc(b.titular)} · CLABE <span class="mono">${esc(b.clabe)}</span> · concepto <span class="mono">${esc(x.sale.folio)}</span><br><span class="note">Sube tu comprobante a más tardar el ${fd(x.pay.dl)}; si no, el equipo regresa al Bazar.</span></div><label class="btn sm h">Subir comprobante<input type="file" data-up="${x._i}" hidden accept="image/png,image/jpeg,.pdf"></label></div>
      <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" data-upej="${x._i}">Usar comprobante de ejemplo</button><button class="btn sm" data-cancel="${x._i}">Cancelar mi compra</button></div>`:''}
+   ${enCurso(x)}
    ${x.p==='DEPOSITO'?'<p class="note">Ingresos está validando tu transferencia.</p>':''}${x.p==='FACTURA'?'<p class="note">Pago confirmado. Facturación prepara tu factura a público en general.</p>':''}${x.p==='AGENDA'?`<p class="note">Tu factura está lista (${esc(x.fac||'')}). Sistemas te avisará la fecha de entrega.</p>`:''}
    ${x.p==='ENTREGA'?`<p class="note"><b>Tu equipo está listo.</b> Cita: ${fd(x.cita.d)} a las ${esc(x.cita.h)} en ${esc(tCase(x.CLINICA))}. Lleva tu gafete o una identificación.</p>`:''}
    ${x.p==='ENTREGADO'&&!x.survey?surveyForm(x):''}${x.survey?`<p class="note">Tu calificación: ${(sum(x.survey.q)/3).toFixed(1)} / 5. ¡Gracias!</p>`:''}</div>`).join('')||`<div class="card"><p style="margin:0">Aún no tienes compras. <a href="#" data-v="bazar">Ver el Bazar</a></p></div>`}`};
@@ -1257,7 +1267,8 @@ function cuentaForm(){const m=S.ctaModo||'entrar',cs=ciudades(),f=S.ctaDraft||(S
   return `<div class="card bz-auth"><img src="${$('.navlogo')?.src||''}" alt="CICLA" class="bz-logo"><h1>Bazar de equipo de cómputo</h1><p class="sub">Para ver los equipos de tu ciudad y comprar, entra con tu cuenta.</p>
    <div class="tabs"><button type="button" data-cm="entrar" class="${m==='entrar'?'on':''}">Entrar</button><button type="button" data-cm="crear" class="${m==='crear'?'on':''}">Crear cuenta</button></div>
    ${m==='entrar'?`<form id="ctaf" class="form fm-g" style="margin-top:12px"><div class="fld"><label for="ce">Correo</label><input type="email" id="ce" autocomplete="username" value="${esc(f.email||'')}"></div><div class="fld"><label for="cp">Contraseña</label><input type="password" id="cp" autocomplete="current-password"></div>
-     <div class="row fm-nav" style="grid-column:1/-1">${(S.cuentas||[]).some(u=>u.demo)?'<button type="button" class="btn" id="ctej">Usar una cuenta de ejemplo</button>':''}<span class="sp"></span><button class="btn h" type="submit">Entrar</button></div></form>`
+     <div class="row fm-nav" style="grid-column:1/-1"><button type="button" class="btn" id="ctej">Entrar con la cuenta de prueba</button><span class="sp"></span><button class="btn h" type="submit">Entrar</button></div>
+     <p class="note" style="grid-column:1/-1;margin:0">Cuenta de prueba para el demo: <b class="mono">${PRUEBA.email}</b> · contraseña <b class="mono">${PRUEBA.pw}</b></p></form>`
    :`<form id="ctaf" class="form fm-g" style="margin-top:12px">
      <div class="fld"><label for="cn">${ob('Nombre completo')}</label><input type="text" id="cn" autocomplete="name" value="${esc(f.nombre||'')}"></div>
      <div class="fld"><label for="ce">${ob('Correo')}</label><input type="email" id="ce" autocomplete="email" value="${esc(f.email||'')}"><span class="note">Te enviaremos un enlace para confirmarlo.</span></div>
@@ -1270,10 +1281,10 @@ function bindCuenta(){if(!$('#ctaf'))return;const f=S.ctaDraft||(S.ctaDraft={});
   const entra=u=>{setSes(u.id);S.ctaDraft=null;if(curRole()!=='admin')S.role='com';S.view='bazar';save();render();toast('¡Hola, '+nom(u.nombre)+'!')};
   $$('[data-cm]').forEach(b=>b.onclick=()=>{keep();S.ctaModo=b.dataset.cm;render()});
   $('#cc')&&($('#cc').onchange=ev=>{keep();f.ciudad=ev.target.value;f.clinica='';render()});$('#ck')&&($('#ck').onchange=ev=>f.clinica=ev.target.value);
-  $('#ctej')&&($('#ctej').onclick=()=>{const u=cuentaEjemplo();if(u)entra(u)});
+  $('#ctej')&&($('#ctej').onclick=()=>fresh(()=>entra(cuentaPrueba())));
   $('#ctaf').onsubmit=async ev=>{ev.preventDefault();keep();const email=String(f.email||'').trim().toLowerCase(),pw=$('#cp').value;
     if(!okMail(email)){toast('Escribe un correo válido');return}
-    if((S.ctaModo||'entrar')==='entrar'){const u=(S.cuentas||[]).find(x=>x.email===email);if(!u||!u.hash||u.hash!==await hashPw(email,pw)){toast('Correo o contraseña incorrectos');return}entra(u);return}
+    if((S.ctaModo||'entrar')==='entrar'){if(email===PRUEBA.email)cuentaPrueba();const u=(S.cuentas||[]).find(x=>x.email===email);if(!u||!(u.pw0?pw===u.pw0:(u.hash&&u.hash===await hashPw(email,pw)))){toast('Correo o contraseña incorrectos');return}entra(u);return}
     const nombre=String(f.nombre||'').trim();if(nombre.length<3){toast('Escribe tu nombre completo');return}if(pw.length<8){toast('La contraseña debe tener al menos 8 caracteres');return}
     if(!f.ciudad){toast('Elige tu ciudad');return}if(!f.clinica){toast('Elige tu centro de trabajo');return}if(f.emp&&!/^\d{3,10}$/.test(String(f.emp).trim())){toast('El número de empleado solo lleva números');return}
     const hash=await hashPw(email,pw);fresh(()=>{if((S.cuentas||[]).some(x=>x.email===email)){S.ctaModo='entrar';render();toast('Ya existe una cuenta con ese correo. Entra con tu contraseña');return}
@@ -1282,8 +1293,9 @@ function bindCuenta(){if(!$('#ctaf'))return;const f=S.ctaDraft||(S.ctaDraft={});
 const misCorreos=u=>{const l=S.mails.map((m,i)=>[m,i]).filter(([m])=>m.to===u.email).slice(0,20);return l.length?`<div class="card"><h2>Correos que te enviamos</h2><p class="note">${GAS?'También llegan a tu bandeja de correo.':'En este archivo los correos son simulados: ábrelos para usar sus botones.'}</p><div class="log" style="margin-top:8px">${l.map(([m,i])=>`<div class="logi row" data-mail="${i}" style="cursor:pointer"><b style="flex:1 1 240px;min-width:0">${esc(m.subj)}</b><span class="mono note">${fd(m.d)}</span></div>`).join('')}</div></div>`:''};
 VIEWS.cuenta=()=>{const u=curUser();if(!u)return cuentaForm();
   return `<div><h1>Mi cuenta</h1></div><div class="card"><div class="dxr"><div><span class="note">Nombre</span><b>${esc(u.nombre)}</b></div><div><span class="note">Correo</span><b>${esc(u.email)}</b></div><div><span class="note">Ciudad</span><b>${esc(tCase(u.ciudad))}</b></div><div><span class="note">Centro de trabajo</span><b>${esc(tCase(u.clinica))}</b></div><div><span class="note">No. de empleado</span><b>${esc(u.emp||'—')}</b></div><div><span class="note">Correo confirmado</span><b>${u.conf?'Sí':'Pendiente'}</b></div></div>
+   <div class="form" style="margin-top:12px"><div class="fld"><label for="cuc">Ciudad</label><select id="cuc">${ciudades().map(c=>`<option ${nkey(c)===nkey(u.ciudad)?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div class="fld"><label for="cuk">Centro de trabajo</label><select id="cuk">${[...clinicasDe(u.ciudad),'Oficinas corporativas'].map(c=>`<option ${c===u.clinica?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
    <div class="row" style="margin-top:12px;gap:8px">${!u.conf?'<button class="btn" id="ctrc">Reenviar correo de confirmación</button>':''}<span class="sp"></span><button class="btn" id="ctout">Cerrar sesión</button></div></div>${misCorreos(u)}`};
-after.cuenta=()=>{bindCuenta();$('#ctrc')&&($('#ctrc').onclick=()=>{mailConfirm(curUser());save();render();toast('Te reenviamos el correo de confirmación')});
+after.cuenta=()=>{bindCuenta();$('#cuc')&&($('#cuc').onchange=ev=>{const u=curUser();u.ciudad=ev.target.value;u.clinica=clinicasDe(u.ciudad)[0]||'Oficinas corporativas';save();render();toast('Ciudad actualizada: ahora ves el Bazar de '+tCase(u.ciudad))});$('#cuk')&&($('#cuk').onchange=ev=>{curUser().clinica=ev.target.value;save();toast('Centro de trabajo actualizado')});$('#ctrc')&&($('#ctrc').onclick=()=>{mailConfirm(curUser());save();render();toast('Te reenviamos el correo de confirmación')});
   $('#ctout')&&($('#ctout').onclick=()=>{setSes(null);S.ctaModo='entrar';render();toast('Sesión cerrada')})};
 
 /* ---------- Administrador: cuentas de compradores ---------- */
@@ -1700,7 +1712,7 @@ function cleanLogo(){const img=$('.navlogo');if(!img||img.dataset.ok)return;cons
   for(let i=0;i<N;i++)if(seen[i]===3){const mn=Math.min(p[i*4],p[i*4+1],p[i*4+2]);if(mn>150)p[i*4+3]=Math.round(p[i*4+3]*Math.max(0,(255-mn)/105))}
   x.putImageData(d,0,0);img.dataset.ok='1';img.src=c.toDataURL('image/png')}catch(e){}};img.complete&&img.naturalWidth?run():img.addEventListener('load',run,{once:true})}
 cleanLogo();
-load();if(!S.cuentas)S.cuentas=[];if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
+load();if(!S.cuentas)S.cuentas=[];cuentaPrueba();if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
 /* Enlaces que llegan desde los correos (?abrir=…, ?confirmar=…). Con la hoja, se aplican cuando ya cargó el estado compartido. */
 const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();

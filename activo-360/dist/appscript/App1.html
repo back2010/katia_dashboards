@@ -296,6 +296,7 @@ const slaOk=r=>reqDays(r)<=slaOf(r);
 const slaPill=r=>r.sis?(r.ok?`<span class="pill p-ok">En tiempo · meta ${C().sla.SIS} d</span>`:`<span class="pill p-bad">Fuera de tiempo · meta ${C().sla.SIS} d</span>`):r.state==='Pendiente'?(slaOk(r)?`<span class="pill p-ok">En tiempo · meta ${slaOf(r)} d</span>`:`<span class="pill p-bad">Fuera de tiempo · meta ${slaOf(r)} d</span>`):(slaOk(r)?'<span class="pill p-ok">En tiempo</span>':'<span class="pill p-bad">Fuera de tiempo</span>');
 function canBuy(e,u){const K=C();u=u||curUser();if(!u)return{ok:false,msg:'Inicia sesión para comprar'};if(!u.conf)return{ok:false,msg:'Confirma tu correo para poder comprar'};
   const n=S.items.filter(x=>x.buyerId===u.id&&x.sale&&diff(x.sale.start,S.today)<365&&(FROZEN.includes(x.p)||SOLD.includes(x.p))).length;
+  if(u.prueba)return{ok:true};
   if(K.max&&n>=K.max)return{ok:false,msg:`Límite de ${K.max} equipos por persona al año`};
   if(e.p==='PUBLICADO'&&diff(e.pub||S.today,S.today)<K.prio&&nkey(u.clinica)!==nkey(e.CLINICA))return{ok:false,msg:`Prioridad para el personal de ${tCase(e.CLINICA)} hasta el ${fd(addD(e.pub,K.prio))}`};
   return{ok:true}}
@@ -500,7 +501,7 @@ function pull(){if(!GAS||!SYNC.ready||SYNC.busy||SYNC.dirty)return;google.script
 function fresh(fn){if(!GAS||!SYNC.ready){fn();return}google.script.run.withSuccessHandler(r=>{if(r&&!r.same&&r.json)adoptServer(r);fn()}).withFailureHandler(()=>fn()).getEstado(SYNC.v)}
 /* Arranque con la hoja: si ya hay estado, se carga; si es la primera vez, se sube el actual. */
 function estadoInit(){if(!GAS||SYNC.init)return;SYNC.init=1;google.script.run.withSuccessHandler(r=>{SYNC.ready=true;
-    if(r&&r.v>0&&r.json){SYNC.v=r.v;try{importShared(JSON.parse(r.json))}catch(e){}saveLocal();render()}else{SYNC.v=r?r.v:0;pushNow()}
+    if(r&&r.v>0&&r.json){SYNC.v=r.v;try{importShared(JSON.parse(r.json))}catch(e){}if(!(S.cuentas||[]).some(x=>x.email===PRUEBA.email)){cuentaPrueba();pushNow()}saveLocal();render()}else{SYNC.v=r?r.v:0;pushNow()}
     if(SYNC.q){const q=SYNC.q;SYNC.q='';setTimeout(()=>runAct(q),100)}
     setInterval(pull,5000);syncBadge()}).withFailureHandler(err=>{SYNC.err++;syncBadge();toast('No se pudo leer el estado compartido: '+(err&&err.message||err))}).getEstado(-1)}
 /* Re-dibuja sin interrumpir a quien está escribiendo; si tiene abierto un equipo del Bazar que ya se apartó, se lo avisa. */
@@ -583,7 +584,7 @@ function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push(
   const rq=(type,t,btn,act,what)=>add(t,S.reqs.filter(q=>q.state==='Pendiente'&&q.type===type&&S.items[q.eq]).map(q=>{const e=S.items[q.eq];return{e,what:typeof what==='function'?what(e,q):what,days:reqDays(q),late:!slaOk(q),meta:slaOf(q),btn,act:act==='req'?{req:q.id}:act,extra:q.amount!=null?money2(q.amount):''}}));
   if(r==='ing'){const my=S.items.filter(e=>all||mine(e)),K=C();
     const byC={};my.filter(e=>!e.p&&soon(e)).forEach(e=>(byC[e.CLINICA]??=[]).push(e));
-    add('Equipos por sustituir',Object.entries(byC).map(([c,l])=>{const v=l.filter(e=>baseSt(e)==='VENCIDO').length;return{title:tCase(c),sub:`${l.length} equipo${l.length>1?'s':''}: ${v} ya cumplieron 5 años, ${l.length-v} los cumplen en 3 meses o menos`,what:'Cuando llegue el equipo nuevo, confirma para empezar el diagnóstico',days:0,late:false,btn:'Ver clínica',act:{eng:c}}}),true);
+    add('Alerta preventiva · equipos por sustituir',Object.values(byC).flat().sort((a,b)=>due(a)<due(b)?-1:1).slice(0,12).map(e=>({e,what:baseSt(e)==='VENCIDO'?`Cumplió 5 años el ${fd(due(e))}. ¿Ya llegó el equipo nuevo?`:`Cumple 5 años el ${fd(due(e))}. Cuando llegue el equipo nuevo, confírmalo aquí`,days:0,late:false,btn:'Ya llegó el reemplazo',act:{arr:e._i}})),true);
     add('Falta diagnóstico',my.filter(e=>e.p==='CONFIRMADO').map(e=>{const t=sisTask(e);return{e,what:e.dxQ?`Activo Fijo pregunta: ${e.dxQ}`:'Revisa el equipo y llena el diagnóstico',days:t.days,late:!t.ok,meta:K.sla.SIS,btn:'Diagnosticar',act:{dx:e._i}}}));
     add('Entregas por agendar',my.filter(e=>e.p==='AGENDA').map(e=>{const q=curReq(e);return{e,what:`Pagado y facturado. Propón fecha y hora a ${String(e.buyer||'').split(' · ')[0]}`,days:q?reqDays(q):0,late:q?!slaOk(q):false,meta:K.sla.SIS,btn:'Agendar',act:{eng:e.CLINICA}}}));
     add('Entregas agendadas',my.filter(e=>e.p==='ENTREGA').map(e=>({e,what:`Cita el ${fd(e.cita?.d)} a las ${e.cita?.h||''} con ${String(e.buyer||'').split(' · ')[0]}`,days:e.cita?Math.max(0,diff(e.cita.d,S.today)):0,late:!!e.cita&&e.cita.d<S.today,btn:'Registrar entrega',act:{del:e._i}})));
@@ -613,7 +614,7 @@ after.pend=()=>{$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?se
   const F=curRole()==='admin'?[]:tasks().flat;
   $$('[data-tk]').forEach(b=>b.onclick=()=>{const a=F[+b.dataset.tk].act;if(a.req){openReq(a.req);return}if(a.reu!=null){fReuso(S.items[a.reu]);return}if(a.don!=null){fDonEnt(S.items[a.don]);return}if(a.rec!=null){fRecoleccion(S.items[a.rec]);return}if(a.cert!=null){fCert(S.items[a.cert]);return}if(a.eq!=null){openEq(a.eq);return}if(a.del!=null){openDelivery(a.del);return}if(a.clin){openClinic(a.clin);return}
     if(a.dx!=null){S.engClinic=S.items[a.dx].CLINICA;S.dxId=a.dx;if(S.dxDraft?.id!==a.dx)S.dxDraft=null;go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});return}
-    if(a.eng){S.engClinic=a.eng;S.dxId=null;go('ingeniero');return}if(a.tab)S.hmTab=a.tab;if(a.sal)S.salTab=a.sal;go(a.v)})};
+    if(a.eng){S.engClinic=a.eng;S.dxId=null;go('ingeniero');return}if(a.arr!=null){const e=S.items[a.arr];e.p='CONFIRMADO';H(e,'Reemplazo confirmado: llegó el equipo nuevo a la clínica','SIS');S.engClinic=e.CLINICA;S.dxId=e._i;S.dxDraft=null;save();go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});toast('Listo. Ahora haz el diagnóstico');return}if(a.tab)S.hmTab=a.tab;if(a.sal)S.salTab=a.sal;go(a.v)})};
 
 /* ================= SALIDAS SIN VENTA y REGLAS (pantallas con pestañas) ================= */
 function tabView(key,tabs,title,sub){const cur=tabs.some(t=>t[0]===S[key])?S[key]:(S[key]=tabs[0][0]);

@@ -240,7 +240,7 @@ function cleanLogo(){const img=$('.navlogo');if(!img||img.dataset.ok)return;cons
   for(let i=0;i<N;i++)if(seen[i]===3){const mn=Math.min(p[i*4],p[i*4+1],p[i*4+2]);if(mn>150)p[i*4+3]=Math.round(p[i*4+3]*Math.max(0,(255-mn)/105))}
   x.putImageData(d,0,0);img.dataset.ok='1';img.src=c.toDataURL('image/png')}catch(e){}};img.complete&&img.naturalWidth?run():img.addEventListener('load',run,{once:true})}
 cleanLogo();
-load();if(!S.cuentas)S.cuentas=[];if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
+load();if(!S.cuentas)S.cuentas=[];cuentaPrueba();if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
 /* Enlaces que llegan desde los correos (?abrir=…, ?confirmar=…). Con la hoja, se aplican cuando ya cargó el estado compartido. */
 const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();
