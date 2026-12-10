@@ -150,8 +150,9 @@ function alerts(){if(!S)return[];const o=[],K=C(),add=(l,cat,t,d,act)=>o.push({l
   (S.feedLog||[]).slice(0,3).forEach(f=>add('info','Inventario',f.t,f.d,{v:'inventario'}));
   if(AREA())return o.filter(a=>a.cat===ROLE_CAT[AREA()]);
   const g=engCur();return g?o.filter(a=>a.act&&(a.act.eq!=null?mine(S.items[a.act.eq]):a.act.eng?g.clinicas.includes(a.act.eng):false)):o}
+const sinPrecio=s=>curRole()==='ing'?String(s).replace(/\$\s?[\d,.]+(\s?(mil|M))?/g,'$ •••'):s;
 const LV={bad:['p-bad','Urgente'],warn:['p-warn','Por atender'],info:['p-info','Aviso']};
-function alertRow(a,i){return `<div class="alr ${a.l}"><span class="pill ${LV[a.l][0]}">${LV[a.l][1]}</span><div class="alt"><b>${esc(a.t)}</b><div class="note">${esc(a.cat)} · ${esc(a.d)}</div></div><button class="btn sm" data-alr="${i}">Ver</button></div>`}
+function alertRow(a,i){return `<div class="alr ${a.l}"><span class="pill ${LV[a.l][0]}">${LV[a.l][1]}</span><div class="alt"><b>${esc(sinPrecio(a.t))}</b><div class="note">${esc(a.cat)} · ${esc(sinPrecio(a.d))}</div></div><button class="btn sm" data-alr="${i}">Ver</button></div>`}
 function bindAlerts(list){$$('[data-alr]').forEach(b=>b.onclick=()=>{const a=list[+b.dataset.alr].act;if(a.eq!=null)openEq(a.eq);else if(a.eng){S.engClinic=a.eng;go('ingeniero')}else go(a.v)})}
 /* ---------- Archivo de AppSheet en Drive (Apps Script) ---------- */
 const PROC_K=['p','dx','price','pub','buyer','pay','fac','destD','hist'];
@@ -244,7 +245,7 @@ const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','invent
   ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','plan','viaje'],com:['bazar','compras','cuenta']};
 const ROLE_CAT={fac:'Facturación',fis:'Fiscal (Jurídico)',af:'Activo Fijo',ingr:'Ingresos',dir:'—',com:'—'};
 function setRole(r,id){S.role=r;S.asEng=r==='ing'?id:null;S.engClinic=null;S.dxId=null;closeDrawer();go(ROLE_V[r]?ROLE_V[r][0]:'pend')}
-function paintViewAs(){const el=$('#viewas');if(!el)return;const L=engList(),v=ING()?S.asEng:AREA()?'area:'+AREA():'admin';
+function paintViewAs(){const el=$('#viewas');if(!el)return;const oculto=C().demo===false&&curRole()==='com';el.hidden=oculto;$('.viewas-l')&&($('.viewas-l').hidden=oculto);const L=engList(),v=ING()?S.asEng:AREA()?'area:'+AREA():'admin';
   el.innerHTML=`<option value="admin">Administrador</option><optgroup label="Sistemas · ingeniero de clínica">${L.map(g=>`<option value="${g.id}">${esc(engLabel(g))}</option>`).join('')}</optgroup>
    <optgroup label="Áreas">${['af','ingr','fac','fis','dir','com'].map(k=>`<option value="area:${k}">${ROLES[k]}</option>`).join('')}</optgroup>`;el.value=v;
   el.onchange=()=>el.value==='admin'?setRole('admin'):el.value.startsWith('area:')?setRole(el.value.slice(5)):setRole('ing',el.value)}
@@ -262,7 +263,7 @@ function mailReq(r,e,rec){const t=RT[r.type],who=t.a==='SIS'?tCase(engOf(e)?.nom
   mailTo(areaMail(t.a,e)||AREAS[t.a],`[CICLA] ${rec?'Recordatorio: ':''}${t.n} · ${e.sale?.folio||e.ID_ACTIVO}`,[`${who}: tienes que ${t.d}.`,...reqInfo(r,e)],
     [...(QUICK[r.type]?[{t:QUICK[r.type],a:`abrir=${r.id}&ok=1`}]:[]),{t:'Abrir en CICLA',a:`abrir=${r.id}`}],e,t.a)}
 function curReq(e){return S.reqs.find(r=>r.eq===e._i&&r.state==='Pendiente')}
-function closeReq(r,state){if(!r)return;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
+function closeReq(r,state){if(!r)return;r=S.reqs.find(x=>x.id===r.id)||r;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
 /* Correos: siempre quedan en la bandeja simulada; con Apps Script y un correo real, también se envían. */
 let MUTE=0;
 function mailTo(to,subj,lines,btns,e,area){if(!to)return;const m={d:S.today,to,subj,lines:lines||[],btns:btns||[],eq:e?e._i:null,area:area||''};S.mails.unshift(m);if(S.mails.length>150)S.mails.length=150;
@@ -316,6 +317,7 @@ const slaPill=r=>r.sis?(r.ok?`<span class="pill p-ok">En tiempo · meta ${C().sl
 function canBuy(e,u){const K=C();u=u||curUser();if(!u)return{ok:false,msg:'Inicia sesión para comprar'};if(!u.conf)return{ok:false,msg:'Confirma tu correo para poder comprar'};
   const n=S.items.filter(x=>x.buyerId===u.id&&x.sale&&diff(x.sale.start,S.today)<365&&(FROZEN.includes(x.p)||SOLD.includes(x.p))).length;
   if(u.prueba)return{ok:true};
+  const g=engOf(e);if(g&&g.correo&&String(g.correo).toLowerCase()===String(u.email).toLowerCase())return{ok:false,msg:'No puedes comprar equipo de las clínicas que tú diagnosticas'};
   if(K.max&&n>=K.max)return{ok:false,msg:`Límite de ${K.max} equipos por persona al año`};
   if(e.p==='PUBLICADO'&&diff(e.pub||S.today,S.today)<K.prio&&nkey(u.clinica)!==nkey(e.CLINICA))return{ok:false,msg:`Prioridad para el personal de ${tCase(e.CLINICA)} hasta el ${fd(addD(e.pub,K.prio))}`};
   return{ok:true}}
@@ -393,7 +395,7 @@ function startAuction(e,min){e.p='SUBASTA';e.auc={min:r50(min),end:addBiz(S.toda
 /* ---------- Datos iniciales de operación ---------- */
 function seed(){
   const V=S.items.filter(e=>!e.p&&diff(S.today,due(e))<=75).sort((a,b)=>due(a)<due(b)?-1:1).slice(5); // los 5 más vencidos quedan sin seguimiento
-  const mk=(e,dxo)=>{const dx={...DEFDX,acc:[...ACC_OF(tipo(e))],foto:FOTO_EJ,...(dxo||{})};e.dx=dx;e.price={...priceCalc(e,dx)};e.price.aut=Math.round(e.price.sug);H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');H(e,`Diagnóstico registrado · destino venta · sugerido ${money(e.price.sug)}`,'SIS')};
+  const mk=(e,dxo)=>{const dx={...DEFDX,acc:[...ACC_OF(tipo(e))],foto:FOTO_EJ,bfol:'BS-'+String(e.ID_ACTIVO).slice(-5),...(dxo||{})};e.dx=dx;e.price={...priceCalc(e,dx)};e.price.aut=Math.round(e.price.sug);H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');H(e,`Diagnóstico registrado · destino venta · sugerido ${money(e.price.sug)}`,'SIS')};
   const at=(n,fn)=>{const keep=S.today;S.today=addD(keep,-n);fn();S.today=keep};
   const go_=n=>S.today=addD(S.today,n);
   const pastReq=(type,e,cr,dd,amount)=>S.reqs.push({id:'SOL-'+(++S.seq),type,eq:e._i,created:cr,last:cr,state:type.startsWith('FIRMA')?'Firmada':'Aprobada',rem:Math.max(0,dd-1),esc:dd>=4,res:fd(addD(cr,dd)),resD:addD(cr,dd),amount});
@@ -465,7 +467,7 @@ function tick(days){MUTE++;try{
     S.items.forEach(e=>{
       if(e.p==='PAGO'&&S.today>e.pay.dl)release(e,e.pay.rej?'No se corrigió la transferencia en el plazo':'No se recibió la transferencia en el plazo');
       else if(e.p==='PUBLICADO'&&diff(e.pub,S.today)>=K.plazo.sinVenta&&!S.reqs.some(r=>r.eq===e._i&&r.type==='DECISION'&&r.state==='Pendiente')){newReq('DECISION',e,{amount:e.price.aut});H(e,`${K.plazo.sinVenta} días sin venta · se pregunta a Activo Fijo qué hacer`,'AF')}
-      else if(e.p==='SUBASTA'&&S.today>=e.auc.end){const bids=e.auc.bids;if(bids.length){const w=bids.reduce((a,b)=>b.amount>a.amount?b:a);H(e,`Subasta cerrada · gana ${w.who} con ${money(w.amount)}`,'COM');
+      else if(e.p==='SUBASTA'&&S.today>=e.auc.end){const bids=e.auc.bids.filter(b=>{const u=accById(b.uid);return!u||canBuy({...e,p:'PUBLICADO',pub:addD(S.today,-30)},u).ok});if(bids.length){const w=bids.reduce((a,b)=>b.amount>a.amount?b:a);H(e,`Subasta cerrada · gana ${w.who} con ${money(w.amount)}`,'COM');
           e.price.aut=w.amount;startSale(e,accById(w.uid)||{id:w.uid||'',nombre:w.who,email:''},w.amount)}
         else{e.p='PUBLICADO';e.pub=addD(S.today,-K.plazo.sinVenta);H(e,'Subasta cerrada sin ofertas · se vuelve a preguntar a Activo Fijo','AF');newReq('DECISION',e,{amount:e.price.aut})}}
     });
@@ -691,6 +693,7 @@ VIEWS.panel=()=>{
   const pend=['AF','ING','FAC','SIS','FIS'].map(a=>{const rs=S.reqs.filter(r=>r.state==='Pendiente'&&RT[r.type].a===a);return{a,n:rs.length,avg:rs.length?sum(rs,r=>diff(r.created,S.today))/rs.length:0,rem:sum(rs,r=>r.rem),esc:rs.filter(r=>r.esc).length}});
   return `<div class="row"><div><h1>Panel</h1><p class="sub">Recuperación de valor de equipo de cómputo sustituido · ${new Set(S.items.map(e=>e.CLINICA)).size} clínicas en el inventario · ${M.Y}</p></div><span class="sp"></span><button class="btn p" data-rep>Exportar reporte de trazabilidad</button></div>
   <p class="sub" style="margin:-6px 0 0">Lo más importante en 30 segundos: cuántos equipos dejan de destruirse, lo que se recupera, el tiempo que se libera y el impacto ambiental.</p>
+  ${roiCard()}
   <div class="hero">
    ${heroTile('reuse','var(--sd)','Equipos con segunda vida',nVida,`de ${nY} que cumplen vida útil en ${M.Y}`,nVida/Math.max(nY,1),`${M.sold.length} vendidos a colaboradores, ${M.donados.length} donados y ${nReu} ${nReu===1?'reutilizado':'reutilizados'} en su clínica, en lugar de destruirse.`)}
    ${heroTile('coin','var(--amber)','Recuperado por venta',money(M.recuperado),`${Math.round(pct*100)} % de la meta ${M.Y} (${money(M.meta)})`,pct,'Lo que pagaron los colaboradores por equipo que antes se destruía sin recuperar nada.')}
@@ -746,7 +749,7 @@ VIEWS.panel=()=>{
   </div>
   <div class="grid g2">
    <div class="card"><h2>Inventario por etapa</h2>${hbars(['VENCIDO','ALERTA','CONFIRMADO','PRECIO','PUBLICADO','SUBASTA','PAGO','DEPOSITO','FACTURA','AGENDA','ENTREGA','ENTREGADO','DESTRUCCION','DESTRUIDO'].map(s=>({l:ST[s][0],v:[by(s)]})).concat([{l:'Donación (en proceso y donados)',v:[it.filter(e=>DON.includes(e.p)).length]}]),{lw:190,vw:40,c:['var(--sd)']})}</div>
-   <div class="card"><div class="row"><h2>Pendientes por área</h2><span class="sp"></span><button class="btn sm" data-go="seguimiento">Ver seguimiento</button></div>
+   <div class="card"><div class="row"><h2>Pendientes por área</h2><span class="sp"></span>${ROLE_V[curRole()]&&!ROLE_V[curRole()].includes('seguimiento')?'':'<button class="btn sm" data-go="seguimiento">Ver seguimiento</button>'}</div>
    <div class="tbl" style="margin-top:10px"><table><tr><th>Área</th><th class="n">Pendientes</th><th class="n">Días prom.</th><th class="n">Recordat.</th><th class="n">Escalados</th></tr>
    ${pend.map(p=>`<tr><td>${AREAS[p.a]}<div class="note">${['SIS','FAC','FIS'].includes(p.a)?'aviso por correo':'aviso por correo'}</div></td><td class="n">${p.n}</td><td class="n">${p.avg.toFixed(1)}</td><td class="n">${p.rem}</td><td class="n">${p.esc?`<span class="pill p-bad">${p.esc}</span>`:'0'}</td></tr>`).join('')}</table></div></div>
   </div></div></details>`;

@@ -25,7 +25,7 @@ function doGet(e) {
   const t = HtmlService.createTemplateFromFile('Index');
   const prm = (e && e.parameter) || {};
   // Solo los parámetros de los enlaces de los correos, como texto
-  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
+  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista', 'perfil'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
   t.appUrl = urlApp_();
   t.feedOn = !!feedId_();
   t.pollMin = CONFIG.POLL_MIN;
