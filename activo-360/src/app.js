@@ -22,20 +22,23 @@ const VIDA={'Escritorio':5,'Laptop':3,'Monitor':5,'Diadema':2,'Hub USB-C':3,'Mem
 const defaultCfg=()=>({tab:{opt:{A:{min:50,d:30,dc:20},B:{min:30,d:50,dc:30},C:{min:0,d:70,dc:40}},vb:{Escritorio:1384,Laptop:1384},resid:10,
     pen:{lento:25,estB:20,estC:40,puertos:15,monF:15,noMon:25,perif:10,noDisk:20,cpu:10,gen:10,ram:10}},pmax:{'Escritorio':800,'Laptop':1000},ded:{i3:150,genOld:100,ram4:80,hdd:50,noDisk:150,monF:100,noMon:250,noPerif:50,noCharger:100,anio:50},piso:150,aptos:.4,
   acc:{'Monitor':250,'Diadema':50,'Hub USB-C':60,'Memoria USB':20,'Divisor de pantalla':80},est:{A:1,B:.85,C:.7},lento:.85,puertos:.9,
-  meta:.7,sla:{SIS:1,AF:1,ING:1,FAC:1,FIS:2},prio:1,max:2,rondas:1,ver:2,
-  plazo:{pago:1,reintento:1,sinVenta:3,subasta:2,donFact:5},subastaMin:.5,
+  meta:.7,sla:{SIS:1,AF:1,ING:1,FAC:1,FIS:2},prio:1,max:2,rondas:2,ver:3,
+  plazo:{pago:1,reintento:1,sinVenta:7,ronda:3,subasta:3,donFact:5},subastaMin:.5,
   correos:{AF:'',ING:'',FAC:'',FIS:''},enviar:true,
   banco:{banco:'Por configurar',titular:'Salud Digna, A.C.',clabe:'Por configurar',concepto:'Folio de la venta'},
   kg:{'Escritorio':12,'Laptop':2.2,'Monitor':4.5,'Diadema':.2,'Hub USB-C':.15,'Memoria USB':.02,'Divisor de pantalla':.3},
   donatarias:['Escuela Primaria Federal (SEP) · donataria autorizada','DIF Municipal · donataria autorizada','Casa Hogar comunitaria A.C. · donataria autorizada','Centro Comunitario de Capacitación A.C. · donataria autorizada']});
 const C=()=>S.cfg;
-/* Tiempos de dic 2026: todo el proceso en máximo una semana. Actualiza estados guardados con los tiempos anteriores. */
-function migCfg(){const K=S?.cfg;if(!K||(K.ver||1)>=2)return;Object.assign(K.sla,{SIS:1,AF:1,ING:1,FAC:1,FIS:2});Object.assign(K.plazo,{pago:1,reintento:1,sinVenta:3,subasta:2,donFact:5});K.prio=1;K.rondas=1;K.ver=2}
+/* Tiempos de dic 2026: venta en una semana; sin venta, 2 rondas de 3 días (baja de precio o subasta) y después donación o destrucción. Unos 15 días como máximo. */
+function migCfg(){const K=S?.cfg;if(!K||(K.ver||1)>=3)return;Object.assign(K.sla,{SIS:1,AF:1,ING:1,FAC:1,FIS:2});Object.assign(K.plazo,{pago:1,reintento:1,sinVenta:7,ronda:3,subasta:3,donFact:5});K.prio=1;K.rondas=2;K.ver=3}
+/* Días que puede seguir publicado antes de preguntar a Activo Fijo: la semana de venta y luego 3 días por ronda. */
+const limVenta=e=>e.rounds?(C().plazo.ronda??3):C().plazo.sinVenta;
+const sinVentaYa=e=>['PUBLICADO','SUBASTA'].includes(e.p)&&e.pub&&diff(e.pub,S.today)>=limVenta(e);
 const MAIL_FAC='cfdifacturacion@salud-digna.org';
 const AREAS={AF:'Activo Fijo',ING:'Ingresos',FAC:'Facturación',FIS:'Fiscal (Jurídico)',SIS:'Sistemas (ingeniero de clínica)',COM:'Comprador',COL:'Comprador'};
 const RT={
   PRECIO:{n:'Definir precio',a:'AF',d:'revisar el diagnóstico y definir el precio'},
-  DECISION:{n:'Equipo sin venta',a:'AF',d:'decidir si se baja el precio, se subasta, se dona o se destruye'},
+  DECISION:{n:'Equipo sin venta',a:'AF',d:'decidir la siguiente ronda (bajar precio o subasta) o, después de 2 rondas, donarlo o destruirlo'},
   DEPOSITO:{n:'Validar transferencia',a:'ING',d:'validar el comprobante de la transferencia'},
   FACTURA:{n:'Emitir factura',a:'FAC',d:'emitir la factura a público en general y adjuntarla'},
   AGENDA:{n:'Agendar entrega',a:'SIS',d:'preparar el equipo y agendar la entrega con el comprador'},
@@ -141,7 +144,7 @@ function alerts(){if(!S)return[];const o=[],K=C(),add=(l,cat,t,d,act)=>o.push({l
   S.items.map(e=>[e,sisTask(e)]).filter(([e,t])=>t&&!t.ok).forEach(([e,t])=>add('bad','Sistemas',`Diagnóstico atrasado · ${e.ID_ACTIVO}`,`${e.CLINICA} · ${t.days} días hábiles (meta ${K.sla.SIS}) · ${e.INGENIERO}`,{eq:e._i}));
   S.reqs.filter(r=>r.state==='Pendiente'&&!slaOk(r)).forEach(r=>{const e=S.items[r.eq];if(!e)return;add('bad',AREAS[RT[r.type].a]||'Solicitud',`${RT[r.type].n} fuera de tiempo${r.esc?' · escalada':''}`,`${r.id} · ${e.ID_ACTIVO} · ${e.CLINICA} · ${reqDays(r)} días hábiles (meta ${slaOf(r)})`,{eq:e._i})});
   S.items.filter(e=>e.p==='PAGO'&&e.pay?.dl&&diff(S.today,e.pay.dl)<=1).forEach(e=>add('warn','Ingresos',`Depósito vence ${e.pay.dl===S.today?'hoy':fd(e.pay.dl)} · ${e.sale?.folio}`,`${e.buyer} · ${money(e.pay.amount)} · si no paga, el equipo regresa al Bazar`,{eq:e._i}));
-  S.items.filter(e=>['PUBLICADO','SUBASTA'].includes(e.p)&&diff(e.pub,S.today)>=K.plazo.sinVenta).forEach(e=>add('warn','Bazar',`${diff(e.pub,S.today)} días en Bazar sin venta · ${e.ID_ACTIVO}`,`${e.CLINICA} · ${money(curPrice(e).v)} · Activo Fijo debe decidir`,{eq:e._i}));
+  S.items.filter(sinVentaYa).forEach(e=>add('warn','Bazar',`${diff(e.pub,S.today)} días en Bazar sin venta · ${e.ID_ACTIVO}`,`${e.CLINICA} · ${money(curPrice(e).v)} · Activo Fijo debe decidir`,{eq:e._i}));
   byC(e=>!e.p&&baseSt(e)==='ALERTA').forEach(([c,l])=>add('warn','Vida útil',`${c}: ${l.length} equipo${l.length>1?'s':''} cumple${l.length>1?'n':''} 5 años en ≤3 meses`,`Primero: ${fd(l.map(due).sort()[0])} · programar reemplazo con ${l[0].INGENIERO}`,{eng:c}));
   S.items.filter(e=>e.p==='DONADO_FACT'&&e.don?.d&&diff(e.don.d,S.today)>K.plazo.donFact).forEach(e=>add('warn','Activo Fijo',`Falta factura de donataria · ${e.ID_ACTIVO}`,`${e.don.org} · entregado ${fd(e.don.d)}`,{eq:e._i}));
   const pl=S.items.filter(e=>e.p==='CONFIRMADO'&&e.AS_ESTATUS==='PLAN DE RENOVACION / ENVIADO A CSI').length;if(pl)add('info','Inventario',`${pl} equipos en plan de renovación`,'Vienen del inventario y esperan diagnóstico del ingeniero',{v:'ingeniero'});
@@ -387,7 +390,7 @@ function uploadVoucher(e,file){e.pay.file=file;e.pay.date=S.today;addFile(e,file
 function schedule(e,dia,hora,re){const r=S.reqs.find(x=>x.eq===e._i&&x.type==='AGENDA'&&x.state==='Pendiente');if(r)closeReq(r);e.cita={d:dia,h:hora};e.p='ENTREGA';
   H(e,`${re?'Entrega reprogramada':'Entrega agendada'} para el ${fd(dia)} a las ${hora} en ${e.CLINICA}`,'SIS');
   mailTo(e.sale?.email,`[CICLA] ${re?'Nueva cita':'Cita'} para recoger tu equipo · ${e.sale?.folio||''}`,[`Tu equipo ${eqName(e)} está listo.`,`${re?'Nueva cita':'Cita'}: ${fd(dia)} a las ${hora} en ${tCase(e.CLINICA)}. Lleva tu gafete o una identificación.`],[{t:'Ver mi compra',a:'compras=1'}],e,'COM')}
-function startAuction(e,min){e.p='SUBASTA';e.auc={min:r50(min),end:addBiz(S.today,C().plazo.subasta),bids:[]};H(e,`Activo Fijo inició subasta desde ${money(e.auc.min)} · cierra el ${fd(e.auc.end)}`,'AF');
+function startAuction(e,min){e.p='SUBASTA';e.auc={min:r50(min),end:addD(S.today,C().plazo.subasta),bids:[]};H(e,`Activo Fijo inició subasta desde ${money(e.auc.min)} · cierra el ${fd(e.auc.end)}`,'AF');
   log('PUT','/products/'+e.ID_ACTIVO,'pub',{status:'SUBASTA',min:e.auc.min,cierre:e.auc.end},'Publica la subasta en el Bazar de la ciudad.');notify('Colaboradores de '+e.MUNICIPIO,`Subasta en el Bazar de Activos: ${eqName(e)} desde ${money(e.auc.min)}`)}
 
 /* ---------- Datos iniciales de operación ---------- */
@@ -401,12 +404,12 @@ function seed(){
   let k=0;const take=n=>V.slice(k,k+=n);
   take(4).forEach((e,i)=>at(i===0?2:0,()=>{mk(e,i===3?{estetica:'B'}:{});e.p='PRECIO';const r=newReq('PRECIO',e,{amount:e.price.sug});if(i===0){r.rem=1;r.last=addD(S.today,1)}}));
   // publicados; los de más de 15 días ya tienen la pregunta en la bandeja de Activo Fijo
-  [1,1,2,2,4,5].forEach(dd=>{const[e]=take(1);if(!e)return;at(dd,()=>{mk(e,dd>3?{estetica:'B'}:{});e.p='PUBLICADO';e.pub=S.today;H(e,'Precio autorizado por Activo Fijo y publicado en el Bazar de CICLA','AF');
-    if(dd>=3){go_(3);const r=newReq('DECISION',e,{amount:e.price.aut});if(dd>4){r.rem=3;r.esc=true;r.last=addD(S.today,5)}}})});
-  // precio ajustado por Activo Fijo hace 6 días
-  take(1).forEach(e=>at(5,()=>{mk(e);e.p='PUBLICADO';e.pub=S.today;H(e,'Publicado en Bazar','AF');go_(3);pastReq('DECISION',e,S.today,0,e.price.aut);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;H(e,`Sin venta en 3 días · Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF')}));
+  [1,2,3,5,8,9].forEach(dd=>{const[e]=take(1);if(!e)return;at(dd,()=>{mk(e,dd>7?{estetica:'B'}:{});e.p='PUBLICADO';e.pub=S.today;H(e,'Precio autorizado por Activo Fijo y publicado en el Bazar de CICLA','AF');
+    if(dd>=8){go_(7);const r=newReq('DECISION',e,{amount:e.price.aut});if(dd>8){r.rem=1;r.last=addD(S.today,1)}}})});
+  // ronda 1: precio ajustado por Activo Fijo hace 1 día
+  take(1).forEach(e=>at(8,()=>{mk(e);e.p='PUBLICADO';e.pub=S.today;H(e,'Publicado en Bazar','AF');go_(7);pastReq('DECISION',e,S.today,0,e.price.aut);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;e.rounds=1;H(e,`Sin venta en 7 días · ronda 1: Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF')}));
   // subasta abierta con una oferta
-  take(1).forEach(e=>at(19,()=>{mk(e,{estetica:'C'});e.p='PUBLICADO';e.pub=S.today;go_(16);pastReq('DECISION',e,S.today,1,e.price.aut);go_(1);startAuction(e,e.price.aut*C().subastaMin);go_(1);e.auc.bids.push({who:acc(3).nombre,uid:acc(3).id,amount:r50(e.auc.min+100),d:S.today})}));
+  take(1).forEach(e=>at(12,()=>{mk(e,{estetica:'C'});e.p='PUBLICADO';e.pub=S.today;go_(7);pastReq('DECISION',e,S.today,0,e.price.aut);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;e.rounds=1;H(e,`Sin venta en 7 días · ronda 1: Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF');go_(3);pastReq('DECISION',e,S.today,0,e.price.aut);e.rounds=2;startAuction(e,e.price.aut*C().subastaMin);go_(1);e.auc.bids.push({who:acc(3).nombre,uid:acc(3).id,amount:r50(e.auc.min+100),d:S.today})}));
   // en firmas, pago, Ingresos
   take(1).forEach(e=>at(0,()=>{mk(e);e.pub=addD(S.today,-4);startSale(e,acc(0),e.price.aut)}));
   take(1).forEach(e=>at(1,()=>{mk(e);e.pub=addD(S.today,-6);startSale(e,acc(1),e.price.aut)}));
@@ -432,12 +435,12 @@ function seed(){
     S.today=e.cita.d;H(e,`Equipo entregado a ${e.buyer.split(' · ')[0]} · expediente cerrado`,'SIS');e.sale.files.push({d:S.today,name:'Acta de entrega firmada.pdf'});e.p='ENTREGADO';
     e.survey={d:addD(S.today,1),q:[[5,4,5,3,5,4][k],[5,5,4,3,4,5][k],[5,4,5,4,5,5][k]],c:COMS[k]}}));
   // destruidos: no funcionales y funcionales (valor perdido)
-  take(8).forEach((e,i)=>at(8+i*17,()=>{const func=i%3===1;if(func){mk(e);e.price=null;H(e,'Sin venta · Activo Fijo decidió destruirlo','AF')}else{e.dx={...DEFDX,enciende:'no',comp:i%2?['RAM']:[]};H(e,'No enciende · destrucción certificada','SIS')}e.p='DESTRUIDO';e.destD=S.today;H(e,`Destruido · certificado CERT-${S.today.replace(/-/g,'')}`,'AF')}));
+  take(8).forEach((e,i)=>at(8+i*17,()=>{const func=i%3===1;if(func){mk(e);e.price=null;e.rounds=2;H(e,'Sin venta después de 2 rondas y sin donataria disponible · Activo Fijo decidió mandarlo a reciclaje','AF')}else{e.dx={...DEFDX,enciende:'no',comp:i%2?['RAM']:[]};H(e,'No enciende · destrucción certificada','SIS')}e.p='DESTRUIDO';e.destD=S.today;H(e,`Destruido · certificado CERT-${S.today.replace(/-/g,'')}`,'AF')}));
   take(3).forEach((e,i)=>{e.dx={...DEFDX,enciende:'no',comp:i?['RAM']:[]};e.p='DESTRUCCION';e.destD=S.today;H(e,i?'No enciende · se recupera RAM · remanente a destrucción':'No enciende · sin componentes aprovechables','SIS')});
   take(6).forEach(e=>{e.p='CONFIRMADO';H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS')});
   // donaciones
-  take(4).forEach((e,i)=>at([1,5,9,70][i],()=>{mk(e,{estetica:'C'});e.p='PUBLICADO';e.pub=addD(S.today,-16);pastReq('DECISION',e,S.today,0,e.price.aut);
-    e.don={org:C().donatarias[i%4],fecha:addBiz(S.today,2)};e.p='DONACION';H(e,`Sin venta · Activo Fijo decidió donarlo a ${e.don.org} (entrega ${fd(e.don.fecha)})`,'AF');
+  take(4).forEach((e,i)=>at([1,5,9,70][i],()=>{mk(e,{estetica:'C'});e.p='PUBLICADO';e.pub=addD(S.today,-3);e.rounds=2;pastReq('DECISION',e,S.today,0,e.price.aut);
+    e.don={org:C().donatarias[i%4],fecha:addBiz(S.today,2)};e.p='DONACION';H(e,`Sin venta después de 2 rondas · funciona · Activo Fijo decidió donarlo a ${e.don.org} (entrega ${fd(e.don.fecha)})`,'AF');
     if(i>0){S.today=e.don.fecha;e.don.d=S.today;e.p='DONADO_FACT';H(e,`Entregado a ${e.don.org} · sale del stock`,'SIS');const r=newReq('DONFACT',e,{dl:addD(S.today,C().plazo.donFact)});
       if(i>1){go_(4);closeReq(r,'Adjuntada');e.don.factura='Factura_donataria_'+e.ID_ACTIVO+'.pdf';H(e,`Se adjuntó la factura de la donataria (${e.don.factura})`,'AF');e.p='DONADO';const rf=newReq('REVFIS',e);if(i>2){go_(3);closeReq(rf);e.don.fiscal='Revisada sin observaciones';H(e,'Fiscal revisó la factura de la donación: sin observaciones','FIS')}}}}));
   // salidas sin venta de ejemplo: reutilización (en visto bueno, aprobada y cerrada) y destrucción en visto bueno
@@ -464,10 +467,10 @@ function tick(days){MUTE++;try{
         else{mailReq(r,e,true);H(e,`Recordatorio ${r.rem} enviado por correo a ${area}`,t.a,'rem')}}});
     S.items.forEach(e=>{
       if(e.p==='PAGO'&&S.today>e.pay.dl)release(e,e.pay.rej?'No se corrigió la transferencia en el plazo':'No se recibió la transferencia en el plazo');
-      else if(e.p==='PUBLICADO'&&diff(e.pub,S.today)>=K.plazo.sinVenta&&!S.reqs.some(r=>r.eq===e._i&&r.type==='DECISION'&&r.state==='Pendiente')){newReq('DECISION',e,{amount:e.price.aut});H(e,`${K.plazo.sinVenta} días sin venta · se pregunta a Activo Fijo qué hacer`,'AF')}
+      else if(e.p==='PUBLICADO'&&diff(e.pub,S.today)>=limVenta(e)&&!S.reqs.some(r=>r.eq===e._i&&r.type==='DECISION'&&r.state==='Pendiente')){newReq('DECISION',e,{amount:e.price.aut});H(e,`${limVenta(e)} días sin venta${e.rounds?` en la ronda ${e.rounds}`:''} · se pregunta a Activo Fijo qué sigue`,'AF')}
       else if(e.p==='SUBASTA'&&S.today>=e.auc.end){const bids=e.auc.bids.filter(b=>{const u=accById(b.uid);return!u||canBuy({...e,p:'PUBLICADO',pub:addD(S.today,-30)},u).ok});if(bids.length){const w=bids.reduce((a,b)=>b.amount>a.amount?b:a);H(e,`Subasta cerrada · gana ${w.who} con ${money(w.amount)}`,'COM');
           e.price.aut=w.amount;startSale(e,accById(w.uid)||{id:w.uid||'',nombre:w.who,email:''},w.amount)}
-        else{e.p='PUBLICADO';e.pub=addD(S.today,-K.plazo.sinVenta);H(e,'Subasta cerrada sin ofertas · se vuelve a preguntar a Activo Fijo','AF');newReq('DECISION',e,{amount:e.price.aut})}}
+        else{e.p='PUBLICADO';e.pub=addD(S.today,-limVenta(e));H(e,'Subasta cerrada sin ofertas · se vuelve a preguntar a Activo Fijo','AF');newReq('DECISION',e,{amount:e.price.aut})}}
     });
     if(!wk)avisoPreventivo();
   }
@@ -657,7 +660,7 @@ function metrics(){
   const destr=it.filter(e=>DESTR.includes(e.p));const destFunc=destr.filter(e=>e.dx?.enciende==='si');
   const perdidoDest=sum(destFunc,e=>priceCalc(e,e.dx).sug);
   const sinSeg=it.filter(e=>!e.p&&baseSt(e)==='VENCIDO');const perdidoSinSeg=sum(sinSeg,estValue);
-  const estanc=it.filter(e=>['PUBLICADO','SUBASTA'].includes(e.p)&&diff(e.pub,S.today)>=C().plazo.sinVenta);const perdidoEst=sum(estanc,e=>e.price.aut);
+  const estanc=it.filter(sinVentaYa);const perdidoEst=sum(estanc,e=>e.price.aut);
   // red completa: escritorios que cumplen 5 años en el año
   const sd=sold.filter(e=>tipo(e)==='Escritorio');const avgDesk=sd.length>=5?sum(sd,e=>e.pay.amount)/sd.length:sum(it.filter(e=>tipo(e)==='Escritorio'),estValue)/Math.max(1,it.filter(e=>tipo(e)==='Escritorio').length); // precio real de venta promedio cuando ya hay historial
   const proj={};DATA.clinics.forEach(c=>{for(let k=1;k<=2;k++){const y=addY(c.acq,5*k).slice(0,4);proj[y]=(proj[y]||0)+c.pc}});
@@ -686,7 +689,7 @@ VIEWS.panel=()=>{
   // destruido por mes
   const months=[5,4,3,2,1,0].map(k=>{const d=pd(S.today);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-k);return iso(d).slice(0,7)});
   const dm=months.map(m=>{const l=M.destr.filter(e=>(e.destD||'').startsWith(m));return{l:MES[+m.slice(5)-1]+' '+m.slice(0,4),v:[l.filter(e=>e.dx?.enciende!=='si').length,l.filter(e=>e.dx?.enciende==='si').length]}});
-  const lost=[{l:'Destruidos estando funcionales',v:[M.perdidoDest]},{l:'Cumplieron vida útil sin seguimiento',v:[M.perdidoSinSeg]},{l:`En Bazar +${C().plazo.sinVenta} días sin venta`,v:[M.perdidoEst]}];
+  const lost=[{l:'Destruidos estando funcionales',v:[M.perdidoDest]},{l:'Cumplieron vida útil sin seguimiento',v:[M.perdidoSinSeg]},{l:'En Bazar sin venta en su plazo',v:[M.perdidoEst]}];
   const lostT=M.perdidoDest+M.perdidoSinSeg+M.perdidoEst;
   const pend=['AF','ING','FAC','SIS','FIS'].map(a=>{const rs=S.reqs.filter(r=>r.state==='Pendiente'&&RT[r.type].a===a);return{a,n:rs.length,avg:rs.length?sum(rs,r=>diff(r.created,S.today))/rs.length:0,rem:sum(rs,r=>r.rem),esc:rs.filter(r=>r.esc).length}});
   return `<div class="row"><div><h1>Panel</h1><p class="sub">Recuperación de valor de equipo de cómputo sustituido · ${new Set(S.items.map(e=>e.CLINICA)).size} clínicas en el inventario · ${M.Y}</p></div><span class="sp"></span><button class="btn p" data-rep>Exportar reporte de trazabilidad</button></div>
@@ -1013,7 +1016,7 @@ function fPrecio(r,e,st){st=st||{val:valorLibros(e).v,precio:null,dec:'ok',mot:'
    ${pr.tab?tabBox(pr):''}
    <div class="fld"><label for="f-pre">${ob('Precio al colaborador, IVA incluido')}</label><input type="number" id="f-pre" data-k="precio" data-re min="1" step="1" value="${precio}"><span class="note">Propuesta del tabulador: ${money(prop)}. El desglose del IVA lo hace Facturación en la factura.</span></div>
    ${dif&&st.dec==='ok'?motFld(st,'Motivo del cambio de precio'):''}
-   <div class="fld"><span class="lb">${ob('Decisión')}</span>${segF('dec',st.dec,[['ok','Autorizar y publicar'],['back','Regresar al ingeniero con una pregunta'],['no','No vender']])}</div>
+   <div class="fld"><span class="lb">${ob('Decisión')}</span>${segF('dec',st.dec,[['ok','Autorizar y publicar'],['back','Regresar al ingeniero con una pregunta']])}</div>
    ${st.dec==='back'?`<div class="fld"><label for="f-q">${ob('¿Qué necesitas saber?')}</label><input type="text" id="f-q" value="${esc(st.q)}" placeholder="Ejemplo: ¿el monitor tiene rayones en la pantalla?"></div>`:''}
    ${st.dec==='no'?`<div class="fld"><span class="lb">${ob('¿Qué salida tendrá?')}</span>${segF('sal',st.sal,[['don','Donar'],['dest','Destruir']])}</div>${st.sal==='don'?donFld(st):''}${motFld(st,'Motivo para no venderlo')}`:''}
    <div class="row fm-nav"><span class="sp"></span><button class="btn p" id="f-ok">${st.dec==='ok'?'Autorizar precio':st.dec==='back'?'Regresar al ingeniero':'Confirmar salida'}</button></div>`);
@@ -1032,12 +1035,13 @@ function backToEng(r,e,q){closeReq(r,'Devuelta');e.p='CONFIRMADO';e.dxQ=q;e.pric
   mail(areaMail('SIS',e)||'Sistemas · '+tCase(e.INGENIERO),`[CICLA] Activo Fijo tiene una pregunta · ${e.ID_ACTIVO}`,`Activo Fijo regresó el equipo ${eqName(e)} (${e.ID_ACTIVO}) con esta pregunta: ${q}`,e);closeDrawer();save();render();toast('Regresó al ingeniero con tu pregunta')}
 /* 4. Equipo sin venta */
 function fDecision(r,e,st){st=st||{op:'',modo:'pct',pct:20,monto:null,min:r50(e.price.aut*C().subastaMin),mot:'',org:C().donatarias[0],fecha:addBiz(S.today,2)};
-  const rondas=e.rounds||0,tope=rondas>=(C().rondas??1),dias=e.pub?diff(e.pub,S.today):C().plazo.sinVenta;
-  fDrawer('Equipo sin venta',`${fEq(e)}<div class="result ${tope?'bad':''}">Lleva <b>${dias} días</b> publicado en ${money(e.price.aut)} sin comprador. ${tope?'Ya tuvo sus rondas: ahora toca donarlo o destruirlo.':`Ronda ${rondas+1} de ${C().rondas??1}.`}</div>
-   <div class="fld"><span class="lb">${ob('¿Qué sigue?')}</span><div class="opts">${[['precio','Bajar precio',tope],['auc','Subasta',tope],['don','Donar',false],['dest','Destruir',false]].map(([k,l,dis])=>`<button type="button" class="opt ${st.op===k?'on':''}" data-op="${k}" ${dis?'disabled':''}>${l}</button>`).join('')}</div></div>
+  const rondas=e.rounds||0,max=C().rondas??2,tope=rondas>=max,dias=e.pub?diff(e.pub,S.today):limVenta(e),sirve=e.dx?.enciende!=='no',hayDon=C().donatarias.length>0;
+  if(!st.op&&tope)st.op=sirve&&hayDon?'don':'dest';
+  fDrawer('Equipo sin venta',`${fEq(e)}<div class="result ${tope?'bad':''}">Lleva <b>${dias} días</b> publicado en ${money(e.price.aut)} sin comprador. ${tope?(sirve&&hayDon?`Ya tuvo sus ${max} rondas y funciona: se dona a una donataria autorizada.`:`Ya tuvo sus ${max} rondas y no hay donataria disponible: va a reciclaje, que no tiene costo.`):`Ronda ${rondas+1} de ${max}: dura ${C().plazo.ronda??3} días. Donar o destruir se habilita al terminar las ${max} rondas.`}</div>
+   <div class="fld"><span class="lb">${ob('¿Qué sigue?')}</span><div class="opts">${[['precio','Bajar precio',tope],['auc','Subasta',tope],['don','Donar',!tope||!sirve||!hayDon],['dest','Destruir / reciclar',!tope||(sirve&&hayDon)]].map(([k,l,dis])=>`<button type="button" class="opt ${st.op===k?'on':''}" data-op="${k}" ${dis?'disabled':''}>${l}</button>`).join('')}</div></div>
    ${st.op==='precio'?`<div class="fld"><span class="lb">${ob('Cómo bajarlo')}</span>${segF('modo',st.modo,[['pct','Por porcentaje'],['amt','Nuevo precio']])}</div>
      ${st.modo==='pct'?`<div class="fld"><label for="f-pct">${ob('Porcentaje de descuento')}</label><input type="number" id="f-pct" data-k="pct" min="1" max="90" step="5" value="${st.pct??''}"></div>`:`<div class="fld"><label for="f-monto">${ob('Nuevo precio, IVA incluido')}</label><input type="number" id="f-monto" data-k="monto" min="50" step="50" value="${st.monto??''}"></div>`}`:''}
-   ${st.op==='auc'?`<div class="fld"><label for="f-min">${ob('Precio de salida de la subasta')}</label><input type="number" id="f-min" data-k="min" min="50" step="50" value="${st.min??''}"><span class="note">Dura ${C().plazo.subasta} días hábiles entre colaboradores de ${esc(tCase(e.MUNICIPIO))}.</span></div>`:''}
+   ${st.op==='auc'?`<div class="fld"><label for="f-min">${ob('Precio de salida de la subasta')}</label><input type="number" id="f-min" data-k="min" min="50" step="50" value="${st.min??''}"><span class="note">Dura ${C().plazo.subasta} días entre colaboradores de ${esc(tCase(e.MUNICIPIO))}.</span></div>`:''}
    ${st.op==='don'?donFld(st):''}
    ${st.op?motFld(st):''}
    <div class="row fm-nav"><span class="sp"></span><button class="btn p" id="f-ok" ${st.op?'':'disabled'}>Confirmar</button></div>`);
@@ -1132,7 +1136,7 @@ VIEWS.seguimiento=()=>{
   const act=S.items.filter(e=>e.p&&!DESTR.includes(e.p)).filter(e=>!S.segArea||ownerOf(e)===S.segArea||(S.segArea==='DONE'&&['ENTREGADO','DONADO'].includes(e.p)));
   act.sort((a,b)=>(DON.includes(a.p)?20:flowIdx(a.p))-(DON.includes(b.p)?20:flowIdx(b.p)));
   return `<div><h1>Ventas</h1><p class="sub">Dónde está cada venta, quién la tiene y cuántos días lleva. Mientras nadie responda, CICLA manda un recordatorio diario por correo; al tercero se escala al jefe del área.</p></div>
-  <div class="card"><div class="flow"><span>Ingeniero diagnostica</span><em>→</em><span>Activo Fijo define el precio</span><em>→</em><span>Bazar de CICLA</span><em>→</em><span>Comprador aparta y transfiere (${C().plazo.pago} d)</span><em>→</em><span>Ingresos valida</span><em>→</em><span>Facturación adjunta la factura</span><em>→</em><span>Sistemas agenda y entrega</span></div><p class="note" style="margin-top:8px">Cada paso avisa por correo a quien sigue, con un botón que abre su pendiente. Si el equipo no se vende en ${C().plazo.sinVenta} días, Activo Fijo decide: bajar el precio, subasta, donación o destrucción.</p></div>
+  <div class="card"><div class="flow"><span>Ingeniero diagnostica</span><em>→</em><span>Activo Fijo define el precio</span><em>→</em><span>Bazar de CICLA</span><em>→</em><span>Comprador aparta y transfiere (${C().plazo.pago} d)</span><em>→</em><span>Ingresos valida</span><em>→</em><span>Facturación adjunta la factura</span><em>→</em><span>Sistemas agenda y entrega</span></div><p class="note" style="margin-top:8px">Cada paso avisa por correo a quien sigue, con un botón que abre su pendiente. Si no se vende en ${C().plazo.sinVenta} días, Activo Fijo hace hasta ${C().rondas??2} rondas de ${C().plazo.ronda??3} días (bajar precio o subasta). Si sigue sin venderse y funciona, se dona a una donataria autorizada; si no funciona o no hay donataria, va a reciclaje sin costo.</p></div>
   <div class="row"><span class="note">Filtrar por responsable:</span>${[['','Todos'],['SIS','Sistemas'],['AF','Activo Fijo'],['COM','Comprador'],['ING','Ingresos'],['FAC','Facturación'],['DONE','Concluidos']].map(([k,l])=>`<button class="btn sm ${S.segArea===k?'p':''}" data-sa="${k}">${l}</button>`).join('')}</div>
   <div class="tbl"><table><tr><th>Equipo</th><th>Etapa actual</th><th>Responsable</th><th class="n">Días en etapa</th><th class="n">Recordat.</th><th>Tiempo meta</th><th>Avance</th></tr>
   ${act.map(e=>{const r=curReq(e);const last=e.hist[e.hist.length-1];const days=r?diff(r.created,S.today):last?diff(last.d,S.today):0;const ow=ownerOf(e);return `<tr data-eq="${e._i}" style="cursor:pointer"><td>${eqLine(e)}${e.sale?`<div class="mono note">${e.sale.folio}</div>`:''}</td><td>${pill(e.p)}${r?`<div class="mono note">${r.id}</div>`:''}</td><td>${['ENTREGADO','DONADO'].includes(e.p)?'—':ow==='COL'&&e.buyer?esc(e.buyer.split(' · ')[0])+'<div class="note">colaborador</div>':ow==='JEFE'?esc(e.sale.jefe)+'<div class="note">jefe inmediato</div>':AREAS[ow]||'—'}${r?.esc?' <span class="pill p-bad">Escalado</span>':''}</td><td class="n">${e.p==='ENTREGADO'?'—':days}</td><td class="n">${r?r.rem:'—'}</td><td>${r?slaPill(r):sisTask(e)?slaPill(sisTask(e)):e.p==='PAGO'?`<span class="pill p-warn">vence ${fd(e.pay.dl)}</span>`:''}</td><td>${steps(e,true)}</td></tr>`}).join('')||'<tr><td class="note">Sin solicitudes en este filtro.</td></tr>'}</table></div>`;
@@ -1249,7 +1253,7 @@ VIEWS.bazar=()=>{const u=curUser(),adm=curRole()==='admin';if(!u&&!adm)return cu
    ${u&&!u.conf&&!adm?`<div class="banner"><div style="flex:1 1 300px"><b>Confirma tu correo para poder comprar.</b> Te enviamos un enlace a ${esc(u.email)}.</div><button class="btn sm" id="bzrc">Reenviar correo</button>${!GAS?'<button class="btn sm" data-v="cuenta">Ver el correo (simulado)</button>':''}</div>`:''}
    <p class="note">${L.length} equipo${L.length===1?'':'s'} disponible${L.length===1?'':'s'} en ${new Set(L.map(e=>e.CLINICA)).size} clínica${new Set(L.map(e=>e.CLINICA)).size===1?'':'s'} de ${esc(tCase(city))}${ap?` · ${ap} apartado${ap===1?'':'s'} en proceso de compra (no se muestran)`:''}. Se actualiza solo.</p>
    <div class="prods">${L.map(e=>bzCard(e,u)).join('')||'<div class="card"><p class="note" style="margin:0">Por ahora no hay equipos disponibles en tu ciudad.</p></div>'}</div>
-   <p class="note">Reglas: máximo ${C().max} equipos por persona al año · ${C().prio} días de prioridad para el personal de la clínica donde está el equipo · si no se vende en ${C().plazo.sinVenta} días puede bajar de precio o subastarse.</p>`};
+   <p class="note">Reglas: máximo ${C().max} equipos por persona al año · ${C().prio} días de prioridad para el personal de la clínica donde está el equipo · si no se vende en ${C().plazo.sinVenta} días tiene hasta ${C().rondas??2} rondas de ${C().plazo.ronda??3} días con precio más bajo o en subasta.</p>`};
 after.bazar=()=>{bindCuenta();$('#bzc')&&($('#bzc').onchange=ev=>{S.bzCity=ev.target.value;render()});$('#bzrc')&&($('#bzrc').onclick=()=>{mailConfirm(curUser());save();toast('Te reenviamos el correo de confirmación')});
   $$('[data-bz]').forEach(c=>{c.onclick=()=>openProd(+c.dataset.bz);c.onkeydown=ev=>{if(ev.key==='Enter')openProd(+c.dataset.bz)}})};
 function openProd(i,st){const e=S.items[i],u=curUser();if(!e)return;st=st||{acepta:false};
@@ -1375,12 +1379,12 @@ function deliverDon(e){e.don.d=S.today;e.p='DONADO_FACT';H(e,`Entregado a ${e.do
 function attachDonFact(e,file){closeReq(S.reqs.find(x=>x.eq===e._i&&x.type==='DONFACT'&&x.state==='Pendiente'),'Adjuntada');e.don.factura=file;e.p='DONADO';H(e,`Se adjuntó la factura de la donataria (${file})`,'AF');
   log('POST','https://www.googleapis.com/upload/drive/v3/files','g',{carpeta:'CICLA / Donaciones / '+e.ID_ACTIVO,archivo:file},'Guarda la factura de la donataria en Drive.');newReq('REVFIS',e)}
 VIEWS.donacion=()=>{
-  const cand=S.items.filter(e=>(['PUBLICADO','SUBASTA'].includes(e.p)&&diff(e.pub,S.today)>=C().plazo.sinVenta)||(e.p==='DESTRUCCION'&&e.dx?.enciende==='si'));
+  const cand=S.items.filter(e=>sinVentaYa(e)&&(e.rounds||0)>=(C().rondas??2));
   const ent=S.items.filter(e=>e.p==='DONACION'),fac=S.items.filter(e=>e.p==='DONADO_FACT'),done=S.items.filter(e=>e.p==='DONADO');
   const opts=C().donatarias.map(d=>`<option>${esc(d)}</option>`).join('');const d2=addBiz(S.today,2);
   return `<div><h1>Donación</h1><p class="sub">Activo Fijo elige la donataria y la fecha; Sistemas entrega y el equipo sale del stock. Después hay ${C().plazo.donFact} días naturales para subir la factura de la donataria y el acta de recepción. Fiscal recibe el aviso para revisarlas.</p></div>
   <div class="grid g4"><div class="card kpi"><div class="l">Candidatos</div><div class="v">${cand.length}</div><div class="s">funcionales sin venta</div></div><div class="card kpi"><div class="l">Por entregar</div><div class="v">${ent.length}</div></div><div class="card kpi"><div class="l">Falta factura</div><div class="v" style="color:var(--warn)">${fac.length}</div></div><div class="card kpi"><div class="l">Donados</div><div class="v" style="color:var(--ok)">${done.length}</div><div class="s">${money(sum(done,estValue))} valor estimado · ${Math.round(sum(done,kgOf))} kg reutilizados</div></div></div>
-  <div class="card"><h2>Candidatos a donación</h2><p class="note">Equipos sin venta en ${C().plazo.sinVenta} días o funcionales que iban a destrucción. La decisión la toma Activo Fijo en su pendiente “Equipos sin venta”.</p><div class="tbl" style="margin-top:8px"><table>${cand.map(e=>`<tr><td>${eqLine(e)}</td><td>${pill(e.p)}</td><td class="n">${money(estValue(e))}</td><td class="note">${diff(e.pub||S.today,S.today)} días sin venta</td></tr>`).join('')||'<tr><td class="note">Sin candidatos por ahora.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Candidatos a donación</h2><p class="note">Equipos que funcionan y no se vendieron en la semana de venta ni en sus ${C().rondas??2} rondas. Se donan solo a donatarias autorizadas; si no hay una disponible, van a reciclaje sin costo. La decisión la toma Activo Fijo en su pendiente “Equipos sin venta”.</p><div class="tbl" style="margin-top:8px"><table>${cand.map(e=>`<tr><td>${eqLine(e)}</td><td>${pill(e.p)}</td><td class="n">${money(estValue(e))}</td><td class="note">${diff(e.pub||S.today,S.today)} días sin venta</td></tr>`).join('')||'<tr><td class="note">Sin candidatos por ahora.</td></tr>'}</table></div></div>
   <div class="grid g2"><div class="card"><h2>Por entregar (Sistemas)</h2><div class="tbl" style="margin-top:8px"><table>${ent.map(e=>`<tr><td>${eqLine(e)}</td><td>${esc(e.don.org)}<div class="note">${fd(e.don.fecha)}</div></td></tr>`).join('')||'<tr><td class="note">Nada por entregar.</td></tr>'}</table></div></div>
   <div class="card"><h2>Faltan factura y acta de recepción</h2><div class="tbl" style="margin-top:8px"><table>${fac.map(e=>{const r=S.reqs.find(x=>x.eq===e._i&&x.type==='DONFACT'&&x.state==='Pendiente');const left=r?.dl?diff(S.today,r.dl):0;return `<tr><td>${eqLine(e)}<div class="note">${esc(e.don.org)} · entregado ${fd(e.don.d)}</div></td><td>${left>=0?`<span class="pill ${left<=3?'p-warn':'p-info'}">${left} d restantes</span>`:`<span class="pill p-bad">${-left} d vencida</span>`}</td><td>${r?`<button class="btn sm p" data-open="${r.id}">Subir documentos</button>`:''}</td></tr>`}).join('')||'<tr><td class="note">Sin documentos pendientes.</td></tr>'}</table></div></div></div>
   <div class="card"><h2>Donados</h2><div class="tbl" style="margin-top:8px"><table><tr><th>Equipo</th><th>Donataria</th><th>Entregado</th><th>Factura</th><th>Revisión fiscal</th></tr>${done.map(e=>`<tr data-eq="${e._i}" style="cursor:pointer"><td>${eqLine(e)}</td><td>${esc(e.don.org)}</td><td>${fd(e.don.d)}</td><td class="mono note">${esc(e.don.factura||'')}</td><td>${e.don.fiscal?`<span class="pill ${/sin obs/i.test(e.don.fiscal)?'p-ok':'p-warn'}">${esc(e.don.fiscal)}</span>`:'<span class="pill p-info">En revisión</span>'}</td></tr>`).join('')||'<tr><td class="note">Aún no hay donaciones.</td></tr>'}</table></div></div>`};
@@ -1484,8 +1488,8 @@ const VIAJE=[
   {t:'Validación',q:'Ingresos',d:'Confirma en qué cuenta llegó la transferencia o avisa si no la encuentra.',p:'Día 4 · mismo día',doc:'Pago confirmado',m:'Facturación y comprador',w:'cicla'},
   {t:'Factura',q:'Facturación',d:'Emite la factura a público en general y la adjunta.',p:'Día 5',doc:'Factura',m:'Ingeniero y comprador',w:'cicla'},
   {t:'Entrega',q:'Ingeniero de Sistemas',d:'Agenda la cita, entrega con identificación y foto, y el expediente queda cerrado.',p:'Día 5',doc:'Acta de entrega con foto',m:'Comprador: cita y encuesta',w:'cicla'}];
-const VIAJE_SAL=[['Reutilizar','Sistemas lo propone en el diagnóstico y Activo Fijo da el visto bueno','Acta de reasignación'],['Bajar precio o subasta','Activo Fijo decide a los 3 días sin venta; una ronda de 2 días','Nuevo precio'],['Donar','Activo Fijo elige la donataria; Sistemas entrega y Fiscal revisa','Factura de la donataria y acta de recepción'],['Destruir','No enciende o no tuvo comprador; Activo Fijo aprueba','Certificado de destrucción con manejo ambiental']];
-VIEWS.viaje=()=>`<div><h1>Viaje del usuario</h1><p class="sub">El camino de un equipo desde la alerta hasta su salida: <b>máximo una semana</b> del diagnóstico a la entrega. Cada paso tiene un responsable, un plazo, un documento y un aviso por correo a quien sigue. Todo pasa dentro de CICLA; desde Humand solo se entra con el ícono de la herramienta.</p></div>
+const VIAJE_SAL=[['Reutilizar','Sistemas lo propone en el diagnóstico y Activo Fijo da el visto bueno','Acta de reasignación'],['Bajar precio o subasta','Si no se vende en 7 días, Activo Fijo decide; hasta 2 rondas de 3 días','Nuevo precio'],['Donar','Funciona y no se vendió tras 2 rondas; Activo Fijo elige una donataria autorizada, Sistemas entrega y Fiscal revisa','Factura de la donataria y acta de recepción'],['Destruir','No enciende, o funciona pero no hay donataria disponible; Activo Fijo aprueba. Reciclarlo no cuesta','Certificado de destrucción con manejo ambiental']];
+VIEWS.viaje=()=>`<div><h1>Viaje del usuario</h1><p class="sub">El camino de un equipo desde la alerta hasta su salida: <b>máximo una semana</b> del diagnóstico a la entrega si se vende. Si no se vende, 2 rondas de 3 días y después donación o reciclaje: <b>unos 15 días como máximo</b>. Cada paso tiene un responsable, un plazo, un documento y un aviso por correo a quien sigue. Todo pasa dentro de CICLA; desde Humand solo se entra con el ícono de la herramienta.</p></div>
   <div class="vj">${VIAJE.map((x,k)=>`<div class="vj-s ${x.w}"><div class="vj-n">${k+1}</div><b>${x.t}</b><div class="vj-q">${esc(x.q)}</div><p>${esc(x.d)}</p><div class="vj-m"><span>⏱ ${esc(x.p)}</span>${x.doc?`<span>📄 ${esc(x.doc)}</span>`:''}${x.m?`<span>✉ Avisa a: ${esc(x.m)}</span>`:''}</div></div>`).join('')}</div>
   <div class="card"><h2>Si no se vende o no funciona</h2><p class="note">El orden es reutilizar, vender, donar y destruir. Ninguna salida se cierra sin su documento.</p><div class="vj vj2">${VIAJE_SAL.map(([t,d,doc])=>`<div class="vj-s sal"><b>${t}</b><p>${esc(d)}</p><div class="vj-m"><span>📄 ${esc(doc)}</span></div></div>`).join('')}</div></div>
   <div class="card"><h2>Seguir un equipo real</h2><p class="note">Abre el expediente de un equipo para ver su avance, sus documentos y su bitácora.</p><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${['PUBLICADO','PAGO','DEPOSITO','FACTURA','ENTREGA','ENTREGADO','REUSADO','DONADO','DESTRUIDO'].map(p=>S.items.find(e=>e.p===p)).filter(Boolean).map(e=>`<span class="btn sm" data-eq="${e._i}">${pill(e.p)} ${esc(e.ID_ACTIVO)}</span>`).join('')}</div></div>`;
@@ -1510,14 +1514,14 @@ VIEWS.config=()=>{const K=C();const n=(id,v,step,suf)=>`<input type="number" id=
     ${row('Estética A',n('est.A',K.est.A,.01))}${row('Estética B',n('est.B',K.est.B,.01))}${row('Estética C',n('est.C',K.est.C,.01))}${row('Rendimiento lento',n('lento',K.lento,.01))}${row('Algún puerto falla',n('puertos',K.puertos,.01))}</div></div>
   </div>
   <div class="grid g2">
-   <div class="card"><h2>Plazos de la venta</h2><p class="note">Hábiles: transferencia, corrección y subasta. Naturales: sin venta y factura de donación.</p><div class="form" style="margin-top:10px">
+   <div class="card"><h2>Plazos de la venta</h2><p class="note">Hábiles: transferencia y corrección. Naturales: semana de venta, rondas, subasta y factura de donación.</p><div class="form" style="margin-top:10px">
     ${row('Transferir y subir comprobante',n('plazo.pago',K.plazo.pago,1,'días hábiles'))}${row('Corregir transferencia no encontrada',n('plazo.reintento',K.plazo.reintento,1,'días hábiles'))}
-    ${row('Preguntar a Activo Fijo si no se vende',n('plazo.sinVenta',K.plazo.sinVenta,1,'días naturales'))}${row('Duración de la subasta',n('plazo.subasta',K.plazo.subasta,1,'días hábiles'))}${row('Mínimo sugerido de subasta',n('subastaMin',K.subastaMin,.05,'× precio autorizado'))}
+    ${row('Semana de venta: preguntar a Activo Fijo si no se vende',n('plazo.sinVenta',K.plazo.sinVenta,1,'días naturales'))}${row('Duración de cada ronda con precio más bajo',n('plazo.ronda',K.plazo.ronda??3,1,'días naturales'))}${row('Duración de la subasta',n('plazo.subasta',K.plazo.subasta,1,'días naturales'))}${row('Mínimo sugerido de subasta',n('subastaMin',K.subastaMin,.05,'× precio autorizado'))}
     ${row('Adjuntar factura de donataria',n('plazo.donFact',K.plazo.donFact,1,'días naturales'))}${row('Meta de recuperación',n('meta',K.meta,.05,'0 a 1'))}</div>
     <h2 style="margin-top:16px">Cuenta para transferencia</h2><p class="note">Datos que recibe el comprador por correo y en Mis compras al apartar. Ingresos indica cuál de sus cuentas usar.</p><div class="form" style="margin-top:10px">
     ${[['banco','Banco'],['titular','Titular'],['clabe','CLABE'],['concepto','Concepto']].map(([k,l])=>row(l,`<input type="text" data-cfgt="banco.${k}" value="${esc(K.banco[k])}" style="width:220px">`)).join('')}</div></div>
    <div class="card"><h2>Reglas de venta</h2><div class="form" style="margin-top:10px">
-    ${row('Máximo de equipos por persona al año',n('max',K.max,1,'0 = sin límite'))}${row('Días de prioridad para la clínica',n('prio',K.prio,1,'días'))}${row('Rondas de baja de precio o subasta',n('rondas',K.rondas??1,1,'antes de donar o destruir'))}</div>
+    ${row('Máximo de equipos por persona al año',n('max',K.max,1,'0 = sin límite'))}${row('Días de prioridad para la clínica',n('prio',K.prio,1,'días'))}${row('Rondas de baja de precio o subasta',n('rondas',K.rondas??2,1,'antes de donar o reciclar'))}</div>
     <h2 style="margin-top:16px">Tiempos meta por área</h2><div class="form" style="margin-top:10px">${Object.keys(K.sla).map(a=>row(AREAS[a],n('sla.'+a,K.sla[a],1,'días'))).join('')}</div></div>
   </div>
   <div class="grid g2">
@@ -1742,7 +1746,7 @@ function exportReport(){try{
    [`Equipos a disponer ${Y} (cumplen vida útil)`,M.yearItems.length],[`Valor potencial ${Y}`,Math.round(M.potencial)],[`Meta de recuperación ${Y} (${META*100}%)`,Math.round(M.meta)],
    [`Recuperado ${Y}`,Math.round(M.recuperado)],['Avance vs meta',+(M.meta?M.recuperado/M.meta:0).toFixed(3)],['En proceso de venta',Math.round(M.proceso)],
    ['Equipos vendidos',M.sold.length],['Equipos destruidos',M.destr.length],['Destruidos estando funcionales',M.destFunc.length],
-   ['Dinero no recuperado · destrucción de funcionales',Math.round(M.perdidoDest)],['Dinero no recuperado · sin seguimiento',Math.round(M.perdidoSinSeg)],[`Valor detenido · Bazar +${C().plazo.sinVenta} días`,Math.round(M.perdidoEst)],['Dinero no recuperado · total',Math.round(lostT)],
+   ['Dinero no recuperado · destrucción de funcionales',Math.round(M.perdidoDest)],['Dinero no recuperado · sin seguimiento',Math.round(M.perdidoSinSeg)],[`Valor detenido · Bazar sin venta en su plazo`,Math.round(M.perdidoEst)],['Dinero no recuperado · total',Math.round(lostT)],
    ['Equipos sin seguimiento',M.sinSeg.length],['Equipos donados',M.donados.length],['Valor donado estimado',Math.round(M.valDon)],['Cumplimiento de tiempos meta',+M.slaPct.toFixed(3)],['Solicitudes fuera de tiempo hoy',M.fuera],['Residuo electrónico reutilizado (kg)',Math.round(M.kgReus)],['Residuo enviado a destrucción (kg)',Math.round(M.kgDest)],['Tasa de reutilización',+M.tasaReus.toFixed(3)],['Satisfacción promedio (1-5)',+M.sat.toFixed(2)],['Encuestas respondidas',M.surv.length],['Ciclo promedio diagnóstico→entrega (días)',ciclo.length?+(sum(ciclo)/ciclo.length).toFixed(1):''],
    ['Solicitudes pendientes (Humand y correo)',pendR.length],['Correos enviados',S.mails.length],['Solicitudes escaladas',pendR.filter(r=>r.esc).length],
    ['Horas-hombre ahorradas (acumulado)',Math.round(M.hhAhorro)],['Horas por venta · proceso actual',+HHM.toFixed(2)],['Horas por venta · CICLA',+HHA.toFixed(2)],
