@@ -95,7 +95,7 @@ VIEWS.ingeniero=()=>{
   const dx=S.dxId!=null?S.items[S.dxId]:null;const tm=addBiz(S.today,1);
   const hrs=['9:00','10:00','11:00','12:00','13:00','16:00','17:00'];
   return `<div class="row"><div><h1>Ingeniero de Sistemas</h1><p class="sub">${esc(eng)} · alertas, diagnóstico, agenda y entrega en clínica. Los pendientes nuevos llegan por correo con el enlace a esta pantalla.</p></div><span class="sp"></span>
-   <select id="ec">${clins.map(c=>`<option value="${esc(c)}" ${c===S.engClinic?'selected':''}>${esc(c)} (${score(c)})</option>`).join('')}</select></div>
+   <select id="ec">${clins.slice().sort((a,b)=>score(b)-score(a)||a.localeCompare(b)).map(c=>`<option value="${esc(c)}" ${c===S.engClinic?'selected':''}>${esc(c)} (${score(c)})</option>`).join('')}</select></div>
   ${toConf.length?`<div class="banner"><div style="flex:1 1 300px"><b>Alerta preventiva.</b> ${toConf.filter(e=>baseSt(e)==='VENCIDO').length} equipos ya cumplieron su vida útil y ${toConf.filter(e=>baseSt(e)==='ALERTA').length} la cumplen en los próximos 3 meses en ${esc(S.engClinic)}. Cuando lleguen los equipos nuevos, confirma para iniciar el diagnóstico.</div><button class="btn p" id="confAll">Confirmar llegada de equipos nuevos (${toConf.length})</button></div>`:''}
   ${dx?dxForm(dx):''}
   <div class="grid g2">
@@ -638,7 +638,7 @@ function runAct(q){const p=new URLSearchParams(q);
   if(p.get('vista')){const v=p.get('vista');if(['misequipos','pend'].includes(v)&&!ING()){const g=engList()[0];if(g){S.role='ing';S.asEng=g.id}}S.view=v;render();return}
   const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id);if(!r){toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
   const e=S.items[r.eq],a=RT[r.type].a;
-  if(a==='SIS'){const g=engOf(e);if(g){S.role='ing';S.asEng=g.id}S.engClinic=e.CLINICA;S.view='ingeniero';render();return}
+  if(a==='SIS'){const g=engOf(e);if(g){S.role='ing';S.asEng=g.id}else{S.role='admin';S.asEng=null}S.engClinic=e.CLINICA;S.view='ingeniero';render();return}
   S.role={AF:'af',ING:'ingr',FAC:'fac',FIS:'fis'}[a]||'admin';S.asEng=null;S.view={FAC:'facturacion',FIS:'fiscal'}[a]||'pend';render();
   if(p.get('ok')&&QUICK[r.type]){confirmBox(`${esc(QUICK[r.type])}: <b>${esc(RT[r.type].n)}</b> de ${esc(eqName(e))}${r.type==='PRECIO'?` en ${money(e.price?.aut)}`:''}.`,'Sí, autorizar',()=>quickOk(r));return}
   if(['PRECIO','DECISION','VB','DEPOSITO','DONFACT'].includes(r.type))openReq(r.id)}
