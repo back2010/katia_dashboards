@@ -1,8 +1,8 @@
 /**
- * CICLA · Control Integral del Ciclo de Activos · Apps Script
+ * CICLO · Control Integral de Cómputo y Logística Operativa · Apps Script
  * Archivos del proyecto: Code.gs, Index.html, Estilos.html, Xlsx1-5.html, Datos1-3.html, Logo.html, App1-3.html
  *
- * Inventario: CICLA lee la hoja con el formato de la vista de equipos de AppSheet (FILE_ID o la hoja ligada).
+ * Inventario: CICLO lee la hoja con el formato de la vista de equipos de AppSheet (FILE_ID o la hoja ligada).
  * Estado compartido: el proceso (diagnósticos, precios, apartados, pagos, cuentas de compradores, correos) se guarda
  * en la pestaña "Estado" de la misma hoja; así todos ven lo mismo y el Bazar se actualiza solo. Las fotos van en "Fotos".
  * Correos reales: necesitan el permiso https://www.googleapis.com/auth/script.send_mail en appsscript.json.
@@ -25,14 +25,14 @@ function doGet(e) {
   const t = HtmlService.createTemplateFromFile('Index');
   const prm = (e && e.parameter) || {};
   // Solo los parámetros de los enlaces de los correos, como texto
-  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
+  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista', 'perfil'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
   t.appUrl = urlApp_();
   t.feedOn = !!feedId_();
   t.pollMin = CONFIG.POLL_MIN;
   t.simOn = !!CONFIG.SIMULAR_VENTAS;
   t.userName = nombreUsuario_();
   return t.evaluate()
-    .setTitle('CICLA · Salud Digna')
+    .setTitle('CICLO · Salud Digna')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -98,7 +98,7 @@ function getFeedData() {
  *   1. TRAZA_ID, si lo llenas (ID de otro Google Sheets).
  *   2. La hoja a la que está ligado este script (Extensiones > Apps Script desde la hoja del inventario).
  *   3. CONFIG.FILE_ID, si es un Google Sheets.
- *   4. Si no hay ninguno, se crea "CICLA · Traza (demo)" en tu Drive y se recuerda su ID.
+ *   4. Si no hay ninguno, se crea "CICLO · Traza (demo)" en tu Drive y se recuerda su ID.
  */
 const TRAZA = {
   TRAZA_ID: '',     // opcional
@@ -117,7 +117,7 @@ function trazaHoja_() {
     const props = PropertiesService.getScriptProperties();
     const id = props.getProperty('TRAZA_ID');
     if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
-    if (!ss) { ss = SpreadsheetApp.create('CICLA · Traza (demo)'); props.setProperty('TRAZA_ID', ss.getId()); }
+    if (!ss) { ss = SpreadsheetApp.create('CICLO · Traza (demo)'); props.setProperty('TRAZA_ID', ss.getId()); }
   }
   let sh = ss.getSheetByName(TRAZA.PESTANA);
   if (!sh) {
@@ -195,7 +195,7 @@ const EST = { PESTANA: 'Estado', TROZO: 45000, PROP: 'CICLA_EST_V' };
 function estHoja_() {
   const ss = trazaHoja_().ss;
   let sh = ss.getSheetByName(EST.PESTANA);
-  if (!sh) { sh = ss.insertSheet(EST.PESTANA, ss.getNumSheets()); sh.getRange(1, 1).setValue('No editar: estado compartido de CICLA'); }
+  if (!sh) { sh = ss.insertSheet(EST.PESTANA, ss.getNumSheets()); sh.getRange(1, 1).setValue('No editar: estado compartido de CICLO'); }
   return sh;
 }
 function estVersion_() { return +(PropertiesService.getScriptProperties().getProperty(EST.PROP) || 0); }
@@ -262,7 +262,7 @@ function verArticulo(id, sesion) {
 
 /* ================= Correos reales ================= */
 function urlApp_() { try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; } }
-/** Solo a correos que CICLA conoce: áreas configuradas, ingenieros y cuentas de compradores. */
+/** Solo a correos que CICLO conoce: áreas configuradas, ingenieros y cuentas de compradores. */
 function destinatarios_() {
   const cache = CacheService.getScriptCache(), c = cache.get('cicla_dest');
   if (c) return JSON.parse(c);
@@ -282,12 +282,12 @@ function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ 
 function enviarCorreo(to, asunto, lineas, botones) {
   to = String(to || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, msg: 'correo no válido' };
-  if (destinatarios_().indexOf(to) < 0) return { ok: false, msg: 'el correo no está registrado en CICLA' };
+  if (destinatarios_().indexOf(to) < 0) return { ok: false, msg: 'el correo no está registrado en CICLO' };
   if (MailApp.getRemainingDailyQuota() < 1) return { ok: false, msg: 'se acabó la cuota diaria de correos' };
   const url = urlApp_();
   const L = (lineas || []).slice(0, 12).map(l => '<p style="margin:0 0 10px">' + esc_(l) + '</p>').join('');
   const B = (botones || []).slice(0, 3).map((b, i) => url ? '<a href="' + esc_(url + '?' + String(b.a || '').replace(/[^\w=&.-]/g, '')) + '" style="display:inline-block;margin:6px 8px 0 0;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;' + (i ? 'border:1px solid #0b7a48;color:#0b7a48' : 'background:#0b7a48;color:#ffffff') + '">' + esc_(b.t) + '</a>' : '').join('');
-  const html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLA</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral del Ciclo de Activos · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLA. No respondas a este mensaje.</p></div>';
-  MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLA').slice(0, 180), htmlBody: html, name: 'CICLA · Salud Digna' });
+  const html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLO</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral de Cómputo y Logística Operativa · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLO. No respondas a este mensaje.</p></div>';
+  MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLO').slice(0, 180), htmlBody: html, name: 'CICLO · Salud Digna' });
   return { ok: true };
 }
