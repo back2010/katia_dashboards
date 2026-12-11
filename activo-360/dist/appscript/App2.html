@@ -634,6 +634,7 @@ function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m
 function runAct(q){const p=new URLSearchParams(q);
   if(p.get('confirmar')){confirmarCuenta(p.get('confirmar'));return}
   if(p.get('perfil')==='admin'){S.role='admin';S.view='pend';render();return}
+  if(p.get('como')){comoPerfil(p.get('como'));return}
   if(p.get('compras')){S.role='com';S.view='compras';render();return}
   if(p.get('vista')){const v=p.get('vista');if(['misequipos','pend'].includes(v)&&!ING()){const g=engList()[0];if(g){S.role='ing';S.asEng=g.id}}S.view=v;render();return}
   const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id);if(!r){toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
