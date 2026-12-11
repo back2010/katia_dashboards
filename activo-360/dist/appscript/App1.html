@@ -495,7 +495,7 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');try{Ob
 /* ---------- Estado compartido ---------- */
 /* Publicado en Apps Script: el proceso (no el inventario) vive en la pestaña "Estado" de la hoja, así todos ven lo mismo y el Bazar
    se actualiza solo. Abierto como archivo: se comparte entre pestañas del mismo navegador. Las fotos se guardan aparte. */
-const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample','plan'];
+const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample','plan','demoEq'];
 const UI_K=['role','asEng','view','engClinic','dxId','dxDraft','invQ','invClin','invSt','invAs','invPage','segArea','segQ','mailTab','salTab','regTab','bzCity','ctaModo','ctaDraft','panMore','engEdit','engSel','engQ','meqClin','mod'];
 let STATIC=null;const staticKeys=()=>STATIC||(STATIC=new Set([...Object.keys(base0().inv[0]||{}),'_i','TIPO_EQUIPO']));
 const FOTOS={};let FOTO_Q=[];
@@ -624,17 +624,30 @@ function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push(
 const tasks=()=>tasksFor(curRole());
 function taskCard(x,i){const d=x.days>0?`<span class="pill ${x.late?'p-bad':'p-mut'}">${x.late?'Va tarde · ':''}${x.days} día${x.days===1?'':'s'}${x.meta&&x.late?`, debían ser ${x.meta}`:''}</span>`:(x.late?'<span class="pill p-bad">Va tarde</span>':'');
   return `<div class="tk ${x.late?'late':''}"><div class="tk-m">${x.e?eqLine(x.e):`<b>${esc(x.title)}</b><div class="note">${esc(x.sub||'')}</div>`}</div><div class="tk-w">${esc(x.what)}${x.extra?` · <b>${esc(x.extra)}</b>`:''}<div class="tk-d">${d}</div></div><button class="btn p" data-tk="${i}">${esc(x.btn)}</button></div>`}
+/* Demo en vivo: deja un equipo listo para seguirlo en todos los perfiles, del diagnóstico a la entrega. */
+function demoEq(){const id=S.demoEq;return id?S.items.find(e=>e.ID_ACTIVO===id)||null:null}
+function prepDemo(){const g=engList().find(x=>x.clinicas.length&&x.nombre)||engList()[0];if(!g){toast('Primero asigna clínicas a un ingeniero en Reglas');return}
+  const pool=S.items.filter(e=>g.clinicas.includes(e.CLINICA)&&/CPU|ESCRITORIO|LAPTOP|PC/i.test(e.TIPO_EQUIPO||'CPU'));
+  const e=demoEq()&&g.clinicas.includes(demoEq().CLINICA)?demoEq():(pool.find(e=>!e.p&&baseSt(e)==='VENCIDO')||pool.find(e=>!e.p)||pool[0]);if(!e){toast('No encontré un equipo en las clínicas de '+g.nombre);return}
+  ['dx','price','pub','buyer','pay','fac','destD'].forEach(k=>e[k]=null);['buyerId','sale','cita','survey','rounds','don','auc','sal'].forEach(k=>delete e[k]);
+  e.hist=[];e.p='CONFIRMADO';H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');
+  S.reqs=S.reqs.filter(r=>r.eq!==e._i);S.demoEq=e.ID_ACTIVO;
+  const u=cuentaPrueba();if(u){u.ciudad=e.MUNICIPIO;u.clinica=''}
+  save();render();toast('Equipo del demo listo: '+e.ID_ACTIVO)}
+function demoCard(){const e=demoEq(),g=e&&engOf(e);
+  return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(e.MUNICIPIO))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
+  <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div></div>`}
 VIEWS.pend=()=>{const r=curRole();
   if(r==='admin'){const L=[['ing',true],['af'],['ingr'],['fac'],['fis']].map(([k,all])=>({k,t:tasksFor(k,all)}));
     return `<div><h1>Mis pendientes</h1><p class="sub">Como administrador ves el resumen de todas las áreas. Para trabajar un pendiente, entra como el área que lo resuelve.</p></div>
-    <div class="grid g3">${L.map(o=>`<div class="card"><div class="row"><h2>${o.k==='ing'?'Sistemas · ingenieros de clínica':ROLES[o.k]}</h2></div><div class="tk-n">${o.t.n}<small>pendiente${o.t.n===1?'':'s'}${o.t.late?` · <b style="color:var(--bad)">${o.t.late} va${o.t.late===1?'':'n'} tarde</b>`:''}</small></div>
+    ${demoCard()}<div class="grid g3">${L.map(o=>`<div class="card"><div class="row"><h2>${o.k==='ing'?'Sistemas · ingenieros de clínica':ROLES[o.k]}</h2></div><div class="tk-n">${o.t.n}<small>pendiente${o.t.n===1?'':'s'}${o.t.late?` · <b style="color:var(--bad)">${o.t.late} va${o.t.late===1?'':'n'} tarde</b>`:''}</small></div>
       <div class="note">${o.t.G.map(g=>`${esc(g.t)}: ${g.items.length}`).join(' · ')||'Sin pendientes'}</div><div class="row" style="margin-top:10px"><button class="btn sm" data-as="${o.k}">Ver como ${o.k==='ing'?'ingeniero':ROLES[o.k]}</button>${o.k==='ing'?'<button class="btn sm" id="allClin" title="Incluye las clínicas que todavía no tienen ingeniero asignado">Todas las clínicas</button>':''}</div></div>`).join('')}</div>`}
   const T=tasks(),who=r==='ing'?engLabel(engCur()):ROLES[r];let i=0;
   const done=r==='ing'?[]:S.reqs.filter(q=>q.state!=='Pendiente'&&({af:['PRECIO','DECISION','DONFACT'],ingr:['DEPOSITO'],fac:['FACTURA'],fis:['REVFIS']}[r]||[]).includes(q.type)&&S.items[q.eq]).slice(0,10);
   return `<div><h1>Mis pendientes</h1><p class="sub">${esc(who)} · ${T.n?`Tienes ${T.n} pendiente${T.n===1?'':'s'}${T.late?`; ${T.late} va${T.late===1?'':'n'} tarde`:''}.`:'No tienes pendientes.'}</p></div>
   ${T.flat.length?T.G.map(g=>`<section class="tkg"><h2>${esc(g.t)} <span class="cnt">${g.items.length}</span>${g.info?'<span class="note" style="font-weight:400">Aviso, no cuenta como pendiente</span>':''}</h2>${g.items.map(x=>taskCard(x,i++)).join('')}</section>`).join(''):`<div class="card"><p style="margin:0">Todo al día. Puedes revisar el estado de cualquier equipo en <a href="#" data-v="${NAVS[r][1]?.[0]||'inventario'}">Equipos</a>.</p></div>`}
   ${done.length?`<details class="card tk-done"><summary>Ya resolví · últimos ${done.length}</summary>${done.map(q=>`<div class="tk-r" data-eq="${q.eq}"><span>${eqLine(S.items[q.eq])}</span><span class="note">${esc(RT[q.type].n)} · ${esc(q.state)} · ${esc(q.res||'')}</span></div>`).join('')}</details>`:''}`};
-after.pend=()=>{$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));const ac=$('#allClin');if(ac)ac.onclick=()=>{S.role='admin';S.asEng=null;S.engClinic=null;go('ingeniero')};
+after.pend=()=>{const pd=$('#prepDemo');if(pd)pd.onclick=()=>confirmBox(demoEq()?'Vuelve a poner el equipo del demo al inicio (por diagnosticar) y borra su venta.':'Prepara un equipo por diagnosticar para el demo y deja la cuenta de prueba en su ciudad.','Sí, preparar',prepDemo);$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));const ac=$('#allClin');if(ac)ac.onclick=()=>{S.role='admin';S.asEng=null;S.engClinic=null;go('ingeniero')};
   const F=curRole()==='admin'?[]:tasks().flat;
   $$('[data-tk]').forEach(b=>b.onclick=()=>{const a=F[+b.dataset.tk].act;if(a.req){openReq(a.req);return}if(a.reu!=null){fReuso(S.items[a.reu]);return}if(a.don!=null){fDonEnt(S.items[a.don]);return}if(a.rec!=null){fRecoleccion(S.items[a.rec]);return}if(a.cert!=null){fCert(S.items[a.cert]);return}if(a.eq!=null){openEq(a.eq);return}if(a.del!=null){openDelivery(a.del);return}if(a.clin){openClinic(a.clin);return}
     if(a.dx!=null){S.engClinic=S.items[a.dx].CLINICA;S.dxId=a.dx;if(S.dxDraft?.id!==a.dx)S.dxDraft=null;go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});return}
