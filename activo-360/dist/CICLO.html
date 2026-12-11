@@ -1316,9 +1316,15 @@ function prepDemo(){const g=engList().find(x=>x.clinicas.length&&x.nombre)||engL
   S.reqs=S.reqs.filter(r=>r.eq!==e._i);S.demoEq=e.ID_ACTIVO;
   const u=cuentaPrueba();if(u){u.ciudad=e.MUNICIPIO;u.clinica=''}
   save();render();toast('Equipo del demo listo: '+e.ID_ACTIVO)}
+function comoPerfil(k){const e=demoEq();S.dxId=null;
+  if(k==='ing'){const g=e&&engOf(e)||engList()[0];if(g)setRole('ing',g.id);else setRole('admin');if(e){S.engClinic=e.CLINICA;go('ingeniero')}}
+  else if(k==='com'){const u=cuentaPrueba();if(u&&e){u.ciudad=e.MUNICIPIO}if(u)setSes(u.id);setRole('com');go('bazar')}
+  else if(ROLES[k])setRole(k);else setRole('admin');try{history.replaceState(null,'',location.pathname)}catch(x){}}
+function demoLinks(){const base=(GAS&&window.A360_URL)||location.href.split('?')[0].split('#')[0];
+  return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}
 function demoCard(){const e=demoEq(),g=e&&engOf(e);
-  return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(e.MUNICIPIO))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
-  <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div></div>`}
+  return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(String(e.MUNICIPIO||'').trim()))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
+  <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div>${e?`<p class="note" style="margin:12px 0 6px">Abre una pestaña por perfil (cada botón abre una nueva, ya en su perfil):</p><div class="row" style="gap:6px;flex-wrap:wrap">${demoLinks()}</div>`:''}</div>`}
 VIEWS.pend=()=>{const r=curRole();
   if(r==='admin'){const L=[['ing',true],['af'],['ingr'],['fac'],['fis']].map(([k,all])=>({k,t:tasksFor(k,all)}));
     return `<div><h1>Mis pendientes</h1><p class="sub">Como administrador ves el resumen de todas las áreas. Para trabajar un pendiente, entra como el área que lo resuelve.</p></div>
@@ -2109,6 +2115,7 @@ function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m
 function runAct(q){const p=new URLSearchParams(q);
   if(p.get('confirmar')){confirmarCuenta(p.get('confirmar'));return}
   if(p.get('perfil')==='admin'){S.role='admin';S.view='pend';render();return}
+  if(p.get('como')){comoPerfil(p.get('como'));return}
   if(p.get('compras')){S.role='com';S.view='compras';render();return}
   if(p.get('vista')){const v=p.get('vista');if(['misequipos','pend'].includes(v)&&!ING()){const g=engList()[0];if(g){S.role='ing';S.asEng=g.id}}S.view=v;render();return}
   const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id);if(!r){toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
@@ -2498,7 +2505,7 @@ function cleanLogo(){const img=$('.navlogo');if(!img||img.dataset.ok)return;cons
 cleanLogo();
 load();if(!S.cuentas)S.cuentas=[];cuentaPrueba();if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
 /* Enlaces que llegan desde los correos (?abrir=…, ?confirmar=…). Con la hoja, se aplican cuando ya cargó el estado compartido. */
-const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista|perfil)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
+const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista|perfil|como)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();
 if(GAS)google.script.run.withSuccessHandler(r=>{if(!r)return;if(r.rows&&r.rows.length){S.engs=r.rows.map(x=>({id:String(x[0]),nombre:String(x[1]),correo:String(x[2]),clinicas:String(x[3]).split('|').map(s=>s.trim()).filter(Boolean)}));S.engsV=2}
   const m=String(r.email||'').toLowerCase(),g=m&&engList().find(x=>String(x.correo).toLowerCase()===m);if(g){S.role='ing';S.asEng=g.id}save();render()}).getIngenieros();

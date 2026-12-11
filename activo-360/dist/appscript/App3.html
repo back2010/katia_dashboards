@@ -242,7 +242,7 @@ function cleanLogo(){const img=$('.navlogo');if(!img||img.dataset.ok)return;cons
 cleanLogo();
 load();if(!S.cuentas)S.cuentas=[];cuentaPrueba();if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
 /* Enlaces que llegan desde los correos (?abrir=…, ?confirmar=…). Con la hoja, se aplican cuando ya cargó el estado compartido. */
-const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista|perfil)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
+const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista|perfil|como)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();
 if(GAS)google.script.run.withSuccessHandler(r=>{if(!r)return;if(r.rows&&r.rows.length){S.engs=r.rows.map(x=>({id:String(x[0]),nombre:String(x[1]),correo:String(x[2]),clinicas:String(x[3]).split('|').map(s=>s.trim()).filter(Boolean)}));S.engsV=2}
   const m=String(r.email||'').toLowerCase(),g=m&&engList().find(x=>String(x.correo).toLowerCase()===m);if(g){S.role='ing';S.asEng=g.id}save();render()}).getIngenieros();
