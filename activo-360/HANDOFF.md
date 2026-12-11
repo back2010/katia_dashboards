@@ -21,6 +21,8 @@ Lo que sigue en este archivo es el detalle; si algo de abajo contradice este res
 
 **Entregables (fuera del repo, Katia los tiene).** Presentación de 6 láminas (estructura de Coach Claudia: portada con pregunta, 7 integrantes + mentor con espacios para foto; storytelling; propuesta de valor; viaje del usuario dentro de CICLO con pantallas reales y rombos "¿Existen compradores?" / "¿Existen instituciones donatarias?"; proyecto de inversión; video), video de 56 s sin voz + guion para ElevenLabs, y logos. Tema visual: videojuego retro con personajes pixel.
 
+**Demo en vivo.** Administrador › Mis pendientes › "Preparar equipo del demo" (`prepDemo`): deja un equipo de la clínica del primer ingeniero por diagnosticar, borra su venta y pone la cuenta de prueba en su ciudad. Se sigue con una pestaña por perfil; `S.demoEq` (ID del activo) se comparte.
+
 **Pendientes.**
 1. Video estilo **tráiler** (referencia que Katia va a mandar): ElevenLabs con voz y letras en pantalla; quizá también una versión tráiler del viaje del usuario.
 2. Katia: pasar `feat/cicla-bazar` a `main` (o poner `RAMA:'feat/cicla-bazar'` en `Actualizar.gs`), correr `actualizarDesdeGitHub` y dar el permiso `script.send_mail`.
