@@ -1,4 +1,4 @@
-# CICLA (antes Activo 360) · instrucciones para Claude Code
+# CICLO (antes Activo 360) · instrucciones para Claude Code
 
 Lee `HANDOFF.md` primero: contexto, reglas de negocio y pendientes.
 

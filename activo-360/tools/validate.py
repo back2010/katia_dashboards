@@ -1,4 +1,4 @@
-"""Prueba rápida sin servidor: abre dist/CICLA.html y la versión Apps Script ensamblada,
+"""Prueba rápida sin servidor: abre dist/CICLO.html y la versión Apps Script ensamblada,
 recorre todas las vistas y falla si hay errores de JavaScript.
 Uso: python3 tools/build.py && python3 tools/validate.py
 """
@@ -29,7 +29,7 @@ JS = """async ([V,R])=>{document.querySelector('.hola')?.remove();const w=ms=>ne
   for(const st of ['PUBLICADO','PAGO','ENTREGADO','REUSADO','DONADO','DESTRUIDO','DEST_VB','CONFIRMADO']){const x=S.items.find(y=>y.p===st);if(x){openEq(x._i);closeDrawer()}}
   // compra completa: cuenta, confirmación por correo, apartado, comprobante, Ingresos, factura, cita
   setRole('com');setSes(null);S.ctaModo='crear';go('bazar');const city=ciudades().find(c=>S.items.some(x=>x.p==='PUBLICADO'&&x.MUNICIPIO===c));
-  S.ctaDraft={nombre:'Persona de Prueba',email:'prueba@demo.cicla',ciudad:city,clinica:clinicasDe(city)[0]};render();
+  S.ctaDraft={nombre:'Persona de Prueba',email:'prueba@demo.ciclo',ciudad:city,clinica:clinicasDe(city)[0]};render();
   document.querySelector('#cp').value='secreta123';document.querySelector('#ctaf').requestSubmit();await w(300);
   const u=curUser();runAct(S.mails.find(m=>m.to===u.email).btns[0].a);go('bazar');
   const x=S.items.find(y=>y.p==='PUBLICADO'&&y.MUNICIPIO===u.ciudad&&canBuy(y,u).ok);const f={cuenta:!!u,confirmada:u.conf,compra:'sin equipo'};
@@ -43,12 +43,12 @@ JS = """async ([V,R])=>{document.querySelector('.hola')?.remove();const w=ms=>ne
 bad = 0
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for f in [R + 'dist/CICLA.html', sim]:
+    for f in [R + 'dist/CICLO.html', sim]:
         ctx = b.new_context(viewport={'width': 1440, 'height': 900}); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto('file://' + f); pg.wait_for_timeout(1200)
         info = pg.evaluate(JS, [VIEWS, ROLES])
-        if f.endswith('CICLA.html'):
+        if f.endswith('CICLO.html'):
             # dos pestañas del mismo navegador: lo que se aparta en una desaparece del Bazar de la otra
             p2 = ctx.new_page(); p2.on('pageerror', lambda e: errs.append(str(e))); p2.goto('file://' + f); p2.wait_for_timeout(800)
             iid = pg.evaluate("()=>{const x=S.items.find(y=>y.p==='PUBLICADO');const u=S.cuentas.find(c=>c.conf);startSale(x,u,curPrice(x).v);save();return x.ID_ACTIVO}")

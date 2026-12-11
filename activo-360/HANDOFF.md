@@ -1,21 +1,25 @@
-# CICLA (antes Activo 360) · Nota de traspaso
+# CICLO (antes Activo 360) · Nota de traspaso
 
 Estado del proyecto al 9 dic 2026, para quien lo continúe (persona o Claude Code). La carpeta sigue llamándose `activo-360/` para no romper el actualizador de Apps Script.
 
-## Cambio a CICLA (dic 2026)
+## Nombre CICLO (dic 2026)
 
-CICLA = **Control Integral del Ciclo de Activos**. Problema que resuelve: *¿cómo evitar la acumulación de equipo de cómputo de retiro inmediato y asegurar su disposición final oportuna (donación, venta o destrucción)?*
+El proyecto se llamó CICLA y pasó a **CICLO** (Control Integral de Cómputo y Logística Operativa), con logo nuevo: monitor con tres flechas. Por compatibilidad se quedan con el nombre anterior las claves internas: `localStorage` (`cicla-v1`, `cicla-sesion`, `cicla-viendo`), la sal de contraseñas (`cicla|`), las claves de caché y la propiedad `CICLA_EST_V` de Apps Script. Si se cambian, se pierde el avance guardado y las contraseñas. Cuenta de prueba: `prueba@ciclo.mx` / `ciclo2026`.
 
-- **Sin integración con Humand.** Humand solo tendrá el ícono que abre CICLA entre sus aplicativos. Se quitaron las pantallas que imitaban a Humand, los modos "Hoy / Con integración", el anexo de integración y la publicación manual de Activo Fijo.
-- **Bazar dentro de CICLA** (`VIEWS.bazar`): el comprador crea su cuenta (nombre, correo, contraseña, ciudad, centro de trabajo; número de empleado opcional), confirma su correo y solo ve los equipos de **su ciudad**. Al apartar, el equipo deja de mostrarse en el Bazar. En el detalle de cada equipo se ve cuántas personas lo están viendo.
+## Cambio a CICLO (dic 2026)
+
+CICLO = **Control Integral de Cómputo y Logística Operativa**. Problema que resuelve: *¿cómo evitar la acumulación de equipo de cómputo de retiro inmediato y asegurar su disposición final oportuna (donación, venta o destrucción)?*
+
+- **Sin integración con Humand.** Humand solo tendrá el ícono que abre CICLO entre sus aplicativos. Se quitaron las pantallas que imitaban a Humand, los modos "Hoy / Con integración", el anexo de integración y la publicación manual de Activo Fijo.
+- **Bazar dentro de CICLO** (`VIEWS.bazar`): el comprador crea su cuenta (nombre, correo, contraseña, ciudad, centro de trabajo; número de empleado opcional), confirma su correo y solo ve los equipos de **su ciudad**. Al apartar, el equipo deja de mostrarse en el Bazar. En el detalle de cada equipo se ve cuántas personas lo están viendo.
 - **Compra:** sin firma del jefe. El comprador acepta el formato SGC-N4-60 con una casilla, transfiere y sube su comprobante en **1 día hábil**. Factura **siempre a público en general**. Máximo **2 equipos por persona al año**. Se quitó la regla de devoluciones pendientes.
 - **Perfiles:** Administrador, Ingeniero (solo sus clínicas), Activo Fijo, Ingresos, Facturación, Fiscal, Dirección y Comprador. Se quitó "Sistemas corporativo". El administrador asigna clínicas a cada ingeniero en Reglas › Clínicas por ingeniero.
-- **Correos con botón:** cada paso avisa por correo a quien sigue (`mailTo`, `mailReq`), con botones que abren CICLA en el pendiente (`?abrir=SOL-…`) o autorizan directo (`&ok=1`, precio sugerido y visto bueno). En el archivo local son simulados (bandeja "Correos"); publicado en Apps Script salen de verdad (`enviarCorreo` en `Code.gs`) solo a correos registrados en CICLA. Correos de las áreas en Reglas › Correos de notificación.
+- **Correos con botón:** cada paso avisa por correo a quien sigue (`mailTo`, `mailReq`), con botones que abren CICLO en el pendiente (`?abrir=SOL-…`) o autorizan directo (`&ok=1`, precio sugerido y visto bueno). En el archivo local son simulados (bandeja "Correos"); publicado en Apps Script salen de verdad (`enviarCorreo` en `Code.gs`) solo a correos registrados en CICLO. Correos de las áreas en Reglas › Correos de notificación.
 - **Alerta preventiva al ingeniero** por correo (`avisoPreventivo`) con lo que lee del inventario de Sistemas (AppSheet).
 - **Estado compartido en tiempo real:** publicado, el proceso se guarda en la pestaña "Estado" de la hoja (`getEstado` / `setEstado` con versión y candado) y cada navegador revisa cambios cada 5 s. Las fotos van en la pestaña "Fotos". En el archivo local se sincroniza entre pestañas del mismo navegador.
 - **Viaje del usuario** nuevo (`VIEWS.viaje`), sin Humand. Reemplaza la pantalla "Escenarios".
 - **Fechas del inventario siempre día/mes/año** (`isMDY` devuelve falso).
-- Clave de `localStorage`: `cicla-v1`. El archivo único ahora es `dist/CICLA.html`.
+- Clave de `localStorage`: `cicla-v1`. El archivo único ahora es `dist/CICLO.html`.
 
 
 ## Qué es
@@ -52,7 +56,7 @@ Demo funcional del proyecto LAI (Líderes de Alto Impacto) de Salud Digna. Su ob
 - **Vida útil (dic 2026):** computadoras, **5 años desde el lanzamiento del procesador** (`launchYear`: generación Intel, serie Ryzen, Core Ultra, AMD A); si no se reconoce el procesador, `INSTALACION + 5 años`. Monitores y accesorios siguen por instalación.
 - **Plan anual de renovación** (`VIEWS.plan`, admin y Dirección): equipos que cumplen en el año, repartidos en 3 a 6 fases equilibradas, clínicas completas por fase, primero las que tienen equipo almacenado. Al guardarlo (`S.plan`, compartido), cada ingeniero recibe sus fases por correo y la alerta preventiva sale 30 días antes de su fase. Los equipos ya vencidos siempre alertan.
 - **Estatus del inventario (`stInv`):** operativo o activo entra al ciclo; mantenimiento o espera de garantía no alerta; almacenado o resguardo es prioridad; destrucción, venta, donación y transferencia son historial.
-- **Auditoría de tester y tiburón (dic 2026):** el diagnóstico pide folio o constancia del borrado seguro para vender (queda en el expediente); quien diagnostica una clínica no puede comprar su equipo; en Reglas › Correos de notificación se puede exigir dominio institucional y apagar el modo demostración (el administrador entra con `?perfil=admin`); el Panel tiene la calculadora "¿En cuánto tiempo se paga CICLA?" con supuestos editables (`roiCfg`, `roiCard`); el ingeniero no ve montos en bitácora ni alertas (`sinPrecio`); la subasta la gana la oferta más alta de quien todavía puede comprar.
+- **Auditoría de tester y tiburón (dic 2026):** el diagnóstico pide folio o constancia del borrado seguro para vender (queda en el expediente); quien diagnostica una clínica no puede comprar su equipo; en Reglas › Correos de notificación se puede exigir dominio institucional y apagar el modo demostración (el administrador entra con `?perfil=admin`); el Panel tiene la calculadora "¿En cuánto tiempo se paga CICLO?" con supuestos editables (`roiCfg`, `roiCard`); el ingeniero no ve montos en bitácora ni alertas (`sinPrecio`); la subasta la gana la oferta más alta de quien todavía puede comprar.
 - **Tiempos (dic 2026): máximo una semana** del diagnóstico a la entrega. Diagnóstico y precio el día 1; Bazar días 1 a 3 (1 día de prioridad para la clínica); transferencia 1 día hábil; Ingresos, Facturación y entrega 1 día cada uno. Si no se vende en 7 días: hasta 2 rondas de 3 días (baja de precio o subasta, `plazo.ronda`, `e.rounds`). Después: si funciona y hay donataria autorizada, se dona; si no funciona o no hay donataria, va a reciclaje (no cuesta). Donar o destruir solo se habilita al terminar las rondas; Activo Fijo ya no tiene "No vender" al definir el precio. Unos 15 días desde que se publica en el Bazar. Activo Fijo también puede publicar en subasta desde el día 1 (dura la semana de venta; si nadie oferta, siguen las rondas). El Bazar muestra el stock en tiempo real. `migCfg` (ver 3) actualiza estados guardados.
 - **Tabulador de precios (equipo de cómputo, v10):** el diagnóstico da el % de vida útil (100 menos puntos por cada falla, editables). Opción A ≥50% (30% de descuento, 20% adicional al colaborador), B 30–49% (50% y 30%), C ≤29% (70% y 40%). Precio con dcto. = valor en libros × (1 − %); precio colaborador = ese precio × (1 − % colaborador). El Bazar muestra ambos y se cobra el de colaborador. Valor en libros: columna `VALOR_LIBROS` si existe; si no, `COSTO_ADQUISICION` depreciado en línea recta (mínimo 10%); si tampoco hay costo, valor de referencia ($1,384). Accesorios siguen con su precio máximo. La clave de `localStorage` es `cicla-v1`.
 - **Estatus de AppSheet al cargar:**
@@ -67,7 +71,7 @@ Demo funcional del proyecto LAI (Líderes de Alto Impacto) de Salud Digna. Su ob
   - Factura siempre a público en general. Máximo 2 equipos por persona al año.
 - **Ingresos** se llama así (no Cobranza). Tiene 4 cuentas y siempre pide comprobante.
 - **Facturación** recibe un correo y adjunta la factura. **Fiscal** pertenece a Jurídico.
-- **Avisos:** todos por correo, con botón que abre el pendiente. Humand solo tiene el acceso a CICLA.
+- **Avisos:** todos por correo, con botón que abre el pendiente. Humand solo tiene el acceso a CICLO.
 - **Montos de recuperación:** se muestran conservadores, sin sumas espectaculares.
 
 ## Pendientes conocidos
@@ -103,7 +107,7 @@ activo-360/
 ├─ vendor/xlsx.full.min.js     SheetJS (no editar)
 ├─ appscript/Code.gs           servidor de Apps Script (doGet, include, lectura del archivo en Drive)
 ├─ tools/
-│  ├─ build.py                 src → dist/CICLA.html + dist/appscript/ (15 archivos)
+│  ├─ build.py                 src → dist/CICLO.html + dist/appscript/ (15 archivos)
 │  ├─ validate.py              abre ambas versiones en Chromium y recorre todas las vistas
 │  └─ gen_demo_data.py         regenera appsheet_demo.json (semilla fija)
 └─ dist/                       generado; no editar a mano
