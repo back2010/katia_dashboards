@@ -626,13 +626,13 @@ VIEWS.pend=()=>{const r=curRole();
   if(r==='admin'){const L=[['ing',true],['af'],['ingr'],['fac'],['fis']].map(([k,all])=>({k,t:tasksFor(k,all)}));
     return `<div><h1>Mis pendientes</h1><p class="sub">Como administrador ves el resumen de todas las áreas. Para trabajar un pendiente, entra como el área que lo resuelve.</p></div>
     <div class="grid g3">${L.map(o=>`<div class="card"><div class="row"><h2>${o.k==='ing'?'Sistemas · ingenieros de clínica':ROLES[o.k]}</h2></div><div class="tk-n">${o.t.n}<small>pendiente${o.t.n===1?'':'s'}${o.t.late?` · <b style="color:var(--bad)">${o.t.late} va${o.t.late===1?'':'n'} tarde</b>`:''}</small></div>
-      <div class="note">${o.t.G.map(g=>`${esc(g.t)}: ${g.items.length}`).join(' · ')||'Sin pendientes'}</div><div class="row" style="margin-top:10px"><button class="btn sm" data-as="${o.k}">Ver como ${o.k==='ing'?'ingeniero':ROLES[o.k]}</button></div></div>`).join('')}</div>`}
+      <div class="note">${o.t.G.map(g=>`${esc(g.t)}: ${g.items.length}`).join(' · ')||'Sin pendientes'}</div><div class="row" style="margin-top:10px"><button class="btn sm" data-as="${o.k}">Ver como ${o.k==='ing'?'ingeniero':ROLES[o.k]}</button>${o.k==='ing'?'<button class="btn sm" id="allClin" title="Incluye las clínicas que todavía no tienen ingeniero asignado">Todas las clínicas</button>':''}</div></div>`).join('')}</div>`}
   const T=tasks(),who=r==='ing'?engLabel(engCur()):ROLES[r];let i=0;
   const done=r==='ing'?[]:S.reqs.filter(q=>q.state!=='Pendiente'&&({af:['PRECIO','DECISION','DONFACT'],ingr:['DEPOSITO'],fac:['FACTURA'],fis:['REVFIS']}[r]||[]).includes(q.type)&&S.items[q.eq]).slice(0,10);
   return `<div><h1>Mis pendientes</h1><p class="sub">${esc(who)} · ${T.n?`Tienes ${T.n} pendiente${T.n===1?'':'s'}${T.late?`; ${T.late} va${T.late===1?'':'n'} tarde`:''}.`:'No tienes pendientes.'}</p></div>
   ${T.flat.length?T.G.map(g=>`<section class="tkg"><h2>${esc(g.t)} <span class="cnt">${g.items.length}</span>${g.info?'<span class="note" style="font-weight:400">Aviso, no cuenta como pendiente</span>':''}</h2>${g.items.map(x=>taskCard(x,i++)).join('')}</section>`).join(''):`<div class="card"><p style="margin:0">Todo al día. Puedes revisar el estado de cualquier equipo en <a href="#" data-v="${NAVS[r][1]?.[0]||'inventario'}">Equipos</a>.</p></div>`}
   ${done.length?`<details class="card tk-done"><summary>Ya resolví · últimos ${done.length}</summary>${done.map(q=>`<div class="tk-r" data-eq="${q.eq}"><span>${eqLine(S.items[q.eq])}</span><span class="note">${esc(RT[q.type].n)} · ${esc(q.state)} · ${esc(q.res||'')}</span></div>`).join('')}</details>`:''}`};
-after.pend=()=>{$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));
+after.pend=()=>{$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));const ac=$('#allClin');if(ac)ac.onclick=()=>{S.role='admin';S.asEng=null;S.engClinic=null;go('ingeniero')};
   const F=curRole()==='admin'?[]:tasks().flat;
   $$('[data-tk]').forEach(b=>b.onclick=()=>{const a=F[+b.dataset.tk].act;if(a.req){openReq(a.req);return}if(a.reu!=null){fReuso(S.items[a.reu]);return}if(a.don!=null){fDonEnt(S.items[a.don]);return}if(a.rec!=null){fRecoleccion(S.items[a.rec]);return}if(a.cert!=null){fCert(S.items[a.cert]);return}if(a.eq!=null){openEq(a.eq);return}if(a.del!=null){openDelivery(a.del);return}if(a.clin){openClinic(a.clin);return}
     if(a.dx!=null){S.engClinic=S.items[a.dx].CLINICA;S.dxId=a.dx;if(S.dxDraft?.id!==a.dx)S.dxDraft=null;go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});return}
@@ -873,7 +873,7 @@ VIEWS.ingeniero=()=>{
   const dx=S.dxId!=null?S.items[S.dxId]:null;const tm=addBiz(S.today,1);
   const hrs=['9:00','10:00','11:00','12:00','13:00','16:00','17:00'];
   return `<div class="row"><div><h1>Ingeniero de Sistemas</h1><p class="sub">${esc(eng)} · alertas, diagnóstico, agenda y entrega en clínica. Los pendientes nuevos llegan por correo con el enlace a esta pantalla.</p></div><span class="sp"></span>
-   <select id="ec">${clins.map(c=>`<option value="${esc(c)}" ${c===S.engClinic?'selected':''}>${esc(c)} (${score(c)})</option>`).join('')}</select></div>
+   <select id="ec">${clins.slice().sort((a,b)=>score(b)-score(a)||a.localeCompare(b)).map(c=>`<option value="${esc(c)}" ${c===S.engClinic?'selected':''}>${esc(c)} (${score(c)})</option>`).join('')}</select></div>
   ${toConf.length?`<div class="banner"><div style="flex:1 1 300px"><b>Alerta preventiva.</b> ${toConf.filter(e=>baseSt(e)==='VENCIDO').length} equipos ya cumplieron su vida útil y ${toConf.filter(e=>baseSt(e)==='ALERTA').length} la cumplen en los próximos 3 meses en ${esc(S.engClinic)}. Cuando lleguen los equipos nuevos, confirma para iniciar el diagnóstico.</div><button class="btn p" id="confAll">Confirmar llegada de equipos nuevos (${toConf.length})</button></div>`:''}
   ${dx?dxForm(dx):''}
   <div class="grid g2">
@@ -1416,7 +1416,7 @@ function runAct(q){const p=new URLSearchParams(q);
   if(p.get('vista')){const v=p.get('vista');if(['misequipos','pend'].includes(v)&&!ING()){const g=engList()[0];if(g){S.role='ing';S.asEng=g.id}}S.view=v;render();return}
   const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id);if(!r){toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
   const e=S.items[r.eq],a=RT[r.type].a;
-  if(a==='SIS'){const g=engOf(e);if(g){S.role='ing';S.asEng=g.id}S.engClinic=e.CLINICA;S.view='ingeniero';render();return}
+  if(a==='SIS'){const g=engOf(e);if(g){S.role='ing';S.asEng=g.id}else{S.role='admin';S.asEng=null}S.engClinic=e.CLINICA;S.view='ingeniero';render();return}
   S.role={AF:'af',ING:'ingr',FAC:'fac',FIS:'fis'}[a]||'admin';S.asEng=null;S.view={FAC:'facturacion',FIS:'fiscal'}[a]||'pend';render();
   if(p.get('ok')&&QUICK[r.type]){confirmBox(`${esc(QUICK[r.type])}: <b>${esc(RT[r.type].n)}</b> de ${esc(eqName(e))}${r.type==='PRECIO'?` en ${money(e.price?.aut)}`:''}.`,'Sí, autorizar',()=>quickOk(r));return}
   if(['PRECIO','DECISION','VB','DEPOSITO','DONFACT'].includes(r.type))openReq(r.id)}
