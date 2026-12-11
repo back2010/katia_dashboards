@@ -1080,7 +1080,7 @@ function startAuction(e,min,dias){e.p='SUBASTA';e.auc={min:r50(min),end:addD(S.t
 /* ---------- Datos iniciales de operación ---------- */
 function seed(){
   const V=S.items.filter(e=>!e.p&&diff(S.today,due(e))<=75).sort((a,b)=>due(a)<due(b)?-1:1).slice(5); // los 5 más vencidos quedan sin seguimiento
-  const mk=(e,dxo)=>{const dx={...DEFDX,acc:[...ACC_OF(tipo(e))],foto:FOTO_EJ,bfol:'BS-'+String(e.ID_ACTIVO).slice(-5),...(dxo||{})};e.dx=dx;e.price={...priceCalc(e,dx)};e.price.aut=Math.round(e.price.sug);H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');H(e,`Diagnóstico registrado · destino venta · sugerido ${money(e.price.sug)}`,'SIS')};
+  const mk=(e,dxo)=>{const dx={...DEFDX,acc:[...ACC_OF(tipo(e))],foto:FOTO_EJ,...(dxo||{})};e.dx=dx;e.price={...priceCalc(e,dx)};e.price.aut=Math.round(e.price.sug);H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');H(e,`Diagnóstico registrado · destino venta · sugerido ${money(e.price.sug)}`,'SIS')};
   const at=(n,fn)=>{const keep=S.today;S.today=addD(keep,-n);fn();S.today=keep};
   const go_=n=>S.today=addD(S.today,n);
   const pastReq=(type,e,cr,dd,amount)=>S.reqs.push({id:'SOL-'+(++S.seq),type,eq:e._i,created:cr,last:cr,state:type.startsWith('FIRMA')?'Firmada':'Aprobada',rem:Math.max(0,dd-1),esc:dd>=4,res:fd(addD(cr,dd)),resD:addD(cr,dd),amount});
@@ -1637,7 +1637,7 @@ function dxResumen(e){const d=e.dx||{},t=tipo(e),L=[];const a=(k,v)=>L.push(`<di
   a('Enciende',d.enciende==='no'?'No':'Sí');
   if(d.enciende!=='no'){a('Rendimiento',d.rend==='lento'?'Lento':'Óptimo');a('Estética',({A:'A · como nuevo',B:'B · con detalles',C:'C · con golpes'})[d.estetica]||'A · como nuevo');a('Puertos',d.puertos==='falla'?'Alguno falla':'Todos funcionan');
     if(t==='Escritorio')a('Monitor',({ok:'Funciona',fallas:'Con fallas',no:'No incluido'})[d.monitor]||'Funciona');a('Se entrega con',d.acc?(d.acc.join(', ')||'Sin accesorios'):(d.perif==='no'?'Sin accesorios':'Accesorios completos'));
-    a('Disco',(({borrado:'Borrado seguro hecho',pend:'Borrado pendiente',retirado:'Retirado y destruido'})[d.disco]||'Borrado seguro hecho')+(d.disco==='borrado'&&d.bfol?' · '+d.bfol:''))}
+    a('Disco',(({borrado:'Borrado seguro hecho',pend:'Borrado pendiente',retirado:'Retirado y destruido'})[d.disco]||'Borrado seguro hecho'))}
   else a('Piezas que se recuperan',(d.comp||[]).join(', ')||'Ninguna');
   if(d.fallas||d.obs)a('Fallas que debe saber el comprador',d.fallas||d.obs);
   return `<div class="dxr">${L.join('')}</div>${d.foto?`<img class="dxf" src="${fotoOf(d.foto)}" alt="Foto del equipo">`:''}`}
@@ -1647,7 +1647,7 @@ const dxSteps=d=>d.reuso==='si'?['Destino','Evidencia']:['Destino','Estado','Evi
 function dxMissing(e,d){const t=tipo(e),cur=dxSteps(d)[d.step-1],needDisk=t==='Escritorio'||t==='Laptop'||t==='Memoria USB';
   if(cur==='Destino'&&d.reuso==='si'&&!d.area)return'Elige el área donde se va a usar';
   if(cur==='Estado'&&d.enciende==='si'&&needDisk&&d.disco==='pend')return'Falta el borrado seguro del disco. Sin eso no se puede enviar a venta';
-  if(cur==='Estado'&&d.enciende==='si'&&needDisk&&d.disco==='borrado'&&!String(d.bfol||'').trim())return'Falta el folio o la constancia del borrado seguro';
+  
   if(cur==='Evidencia'&&!d.foto)return'Falta la foto del equipo';
   if(cur==='Evidencia'&&e.dxQ&&!String(d.resp||'').trim())return'Falta tu respuesta a la pregunta de Activo Fijo';return''}
 function dxForm(e){const t=tipo(e),pc=t==='Escritorio'||t==='Laptop';
@@ -1666,7 +1666,7 @@ function dxForm(e){const t=tipo(e),pc=t==='Escritorio'||t==='Laptop';
     ${pc||t==='Hub USB-C'?`<div class="fld"><span class="lb">${ob('Puertos USB, red y video')}</span>${seg('puertos',[['ok','Todos funcionan'],['falla','Alguno falla']])}</div>`:''}
     ${t==='Escritorio'?`<div class="fld"><span class="lb">${ob('Monitor')}</span>${seg('monitor',[['ok','Funciona'],['fallas','Con fallas'],['no','No incluido']])}</div>`:''}
     <div class="fld"><span class="lb">Qué se entrega con el equipo</span>${chk('acc',ACC_OF(t))}<span class="note">Desmarca lo que falte.</span></div>
-    ${needDisk?`<div class="fld"><span class="lb">${ob('Disco (seguridad de la información)')}</span>${seg('disco',[['borrado','Borrado seguro hecho'],['pend','Pendiente'],['retirado','Retirado y destruido']])}</div>${d.disco==='borrado'?`<div class="fld"><label for="bfol">${ob('Folio o constancia del borrado')}</label><input type="text" id="bfol" value="${esc(d.bfol||'')}" placeholder="Ejemplo: herramienta y folio del reporte"><span class="note">Sin constancia de borrado el equipo no puede venderse: ningún dato de pacientes sale de la clínica.</span></div>`:''}`:''}
+    ${needDisk?`<div class="fld"><span class="lb">${ob('Disco (seguridad de la información)')}</span>${seg('disco',[['borrado','Borrado seguro hecho'],['pend','Pendiente'],['retirado','Retirado y destruido']])}</div>`:''}
     <div class="fld"><label for="fallas">Fallas que debe saber el comprador <span class="note">Opcional</span></label><input type="text" id="fallas" value="${esc(d.fallas||'')}" placeholder="Ejemplo: el ventilador hace ruido"></div>`
    :`<div class="fld"><span class="lb">Piezas que se pueden recuperar <span class="note">Opcional</span></span>${chk('comp',pc?['RAM','Disco','Fuente','Monitor']:['Cables','Piezas'])}</div>
     <div class="fld"><label for="fallas">Qué falla <span class="note">Opcional</span></label><input type="text" id="fallas" value="${esc(d.fallas||'')}" placeholder="Ejemplo: no da video"></div>`;
@@ -1689,7 +1689,7 @@ function sendDx(e,d){const t=tipo(e),ess=t==='Laptop'?['Cargador']:t==='Escritor
 function bindDx(){if(!$('#dxf'))return;const e=S.items[S.dxId],d=S.dxDraft;
   $('#dxx').onclick=()=>{S.dxId=null;save();render();toast('Diagnóstico guardado como borrador')};
   $('#dxf').onchange=ev=>{const x=ev.target;if(x.name==='comp')d.comp=$$('input[name=comp]:checked').map(i=>i.value);else if(x.name==='acc')d.acc=$$('input[name=acc]:checked').map(i=>i.value);
-    else if(x.id==='foto'){if(x.files[0])readFoto(x.files[0],u=>{d.foto=u;save();render()});return}else if(x.id==='fallas'){d.fallas=x.value;save();return}else if(x.id==='resp'){d.resp=x.value;save();return}else if(x.id==='bfol'){d.bfol=x.value;save();return}
+    else if(x.id==='foto'){if(x.files[0])readFoto(x.files[0],u=>{d.foto=u;save();render()});return}else if(x.id==='fallas'){d.fallas=x.value;save();return}else if(x.id==='resp'){d.resp=x.value;save();return}
     else if(x.id==='area')d.area=x.value;else if(x.name)d[x.name]=x.value;save();render()};
   $$('[data-fotoej]').forEach(a=>a.onclick=ev=>{ev.preventDefault();d.foto=FOTO_EJ;save();render()});
   $('#dxprev')&&($('#dxprev').onclick=()=>{d.step--;save();render()});
@@ -1890,7 +1890,7 @@ function frozenNote(e){
   if(e.p==='PAGO')return `Apartado para ${esc(e.buyer)}. Debe transferir y subir el váucher a más tardar el ${fd(e.pay.dl)}${e.pay.rej?' (Ingresos no encontró el primer depósito)':''}.`;
   if(e.p==='DEPOSITO')return `Apartado para ${esc(e.buyer)} mientras Ingresos valida el váucher.`;return ''}
 function docsOf(e){const d=[],a=(n,ok,x)=>d.push({n,ok:!!ok,x:typeof x==='string'?x:''}),p=e.p;if(!p)return d;
-  a('Diagnóstico con foto',e.dx);if(e.dx&&e.dx.enciende!=='no'&&['Escritorio','Laptop'].includes(tipo(e)))a('Constancia de borrado seguro',e.dx.disco==='retirado'||e.dx.bfol,e.dx.bfol||'');
+  a('Diagnóstico con foto',e.dx);if(e.dx&&e.dx.enciende!=='no'&&['Escritorio','Laptop'].includes(tipo(e)))a('Borrado seguro del disco',['borrado','retirado'].includes(e.dx.disco),e.dx.disco==='retirado'?'Disco retirado y destruido':'Hecho en el diagnóstico');
   if(REUS.includes(p)){a('Visto bueno de Activo Fijo',p!=='REUSO_VB');a('Acta de reasignación',p==='REUSADO',e.sal?.acta)}
   else if(DESTR.includes(p)||p==='DEST_VB'){if(e.sal?.tipo==='DEST')a('Visto bueno de Activo Fijo',p!=='DEST_VB');a('Certificado de destrucción con manejo ambiental',p==='DESTRUIDO',e.sal?.cert)}
   else if(DON.includes(p)){a('Acta de recepción de la donataria',e.don?.acta||p==='DONADO',e.don?.acta);a('Factura de la donataria',e.don?.factura,e.don?.factura);a('Revisión de Fiscal',e.don?.fiscal,e.don?.fiscal)}
