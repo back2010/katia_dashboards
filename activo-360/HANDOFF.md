@@ -1,10 +1,32 @@
-# CICLO (antes Activo 360) · Nota de traspaso
+# CICLO (antes Activo 360 y CICLA) · Nota de traspaso
 
-Estado del proyecto al 9 dic 2026, para quien lo continúe (persona o Claude Code). La carpeta sigue llamándose `activo-360/` para no romper el actualizador de Apps Script.
+La carpeta sigue llamándose `activo-360/` y la rama `feat/cicla-bazar` para no romper el actualizador de Apps Script.
 
-## Nombre CICLO (dic 2026)
+## Resumen para retomar (11 dic 2026) · leer esto primero
 
-El proyecto se llamó CICLA y pasó a **CICLO** (Control Integral de Cómputo y Logística Operativa), con logo nuevo: monitor con tres flechas. Por compatibilidad se quedan con el nombre anterior las claves internas: `localStorage` (`cicla-v1`, `cicla-sesion`, `cicla-viendo`), la sal de contraseñas (`cicla|`), las claves de caché y la propiedad `CICLA_EST_V` de Apps Script. Si se cambian, se pierde el avance guardado y las contraseñas. Cuenta de prueba: `prueba@ciclo.mx` / `ciclo2026`.
+Lo que sigue en este archivo es el detalle; si algo de abajo contradice este resumen, manda el resumen.
+
+**Qué es.** CICLO = Control Integral de Cómputo y Logística Operativa. Es una **plataforma** que lleva cada equipo de cómputo de la alerta a su salida. **Objetivo principal: bajar el rezago** (de hasta 1 año a unos 15 días); recuperar dinero es un plus. Proyecto LAI de Katia; es demo con datos inventados.
+
+**Nombre y logo.** Se descartaron RUTA (sonaba a Uber) y ACTIVA (ya existe un proyecto con ese nombre). Logo elegido: opción **B**, monitor con 3 flechas (verde #0B5E3A, turquesa #1A9A8A, dorado #E3A21A) y "CIC" verde, "L" turquesa, "O" dorada, fuente Montserrat 800. En modo oscuro el logo lleva fondo claro redondeado. Archivo: `src/assets/logo.png` (vertical, 960×636).
+
+**Flujo y tiempos (acordados con Katia).**
+- Alerta 30 días antes → diagnóstico del ingeniero (reutilizar, vender o destruir si no enciende) → precio: CICLO lo calcula con el tabulador y **Activo Fijo lo autoriza** (en un clic desde el correo).
+- Bazar dentro de CICLO, **stock en tiempo real** (lo apartado desaparece al instante) y **subasta desde el día 1** (Activo Fijo elige "Publicar en subasta"; dura la semana de venta).
+- Venta en **1 semana**; si no se vende, **2 rondas de 3 días** (bajar precio o subasta). Después: **donar** si funciona y hay institución donataria; si no, **destrucción** (ya es certificada y sin contaminar: no hace falta mencionarlo ni hablar de "reciclaje").
+- Frase clave: "Desde que el equipo se publica en el Bazar de CICLO, el proceso tiene una duración estimada de 15 días."
+- **Humand** ya no está en el mapa: solo da el link/acceso a CICLO (usuario y contraseña). Diferencia a recalcar: el Bazar de Humand no tiene stock en tiempo real ni subasta.
+
+**Números de la presentación.** Viven solo en la presentación y en la skill de Claude, no en el repo. En el código, la calculadora de retorno (`roiCfg`) usa supuestos editables.
+
+**Entregables (fuera del repo, Katia los tiene).** Presentación de 6 láminas (estructura de Coach Claudia: portada con pregunta, 7 integrantes + mentor con espacios para foto; storytelling; propuesta de valor; viaje del usuario dentro de CICLO con pantallas reales y rombos "¿Existen compradores?" / "¿Existen instituciones donatarias?"; proyecto de inversión; video), video de 56 s sin voz + guion para ElevenLabs, y logos. Tema visual: videojuego retro con personajes pixel.
+
+**Pendientes.**
+1. Video estilo **tráiler** (referencia que Katia va a mandar): ElevenLabs con voz y letras en pantalla; quizá también una versión tráiler del viaje del usuario.
+2. Katia: pasar `feat/cicla-bazar` a `main` (o poner `RAMA:'feat/cicla-bazar'` en `Actualizar.gs`), correr `actualizarDesdeGitHub` y dar el permiso `script.send_mail`.
+3. Confirmar el salario mínimo 2026.
+
+**Claves internas que NO se renombran** (si cambian, se pierde lo guardado y las contraseñas): `cicla-v1`, `cicla-sesion`, `cicla-viendo`, sal `cicla|`, cachés `cicla_*`, propiedad `CICLA_EST_V`. Cuenta de prueba: `prueba@ciclo.mx` / `ciclo2026`.
 
 ## Cambio a CICLO (dic 2026)
 
