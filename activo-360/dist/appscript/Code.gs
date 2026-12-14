@@ -25,7 +25,7 @@ function doGet(e) {
   const t = HtmlService.createTemplateFromFile('Index');
   const prm = (e && e.parameter) || {};
   // Solo los parámetros de los enlaces de los correos, como texto
-  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista', 'perfil', 'como'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
+  t.params = ['abrir', 'ok', 'confirmar', 'compras', 'vista', 'perfil', 'como', 'r'].filter(k => prm[k]).map(k => k + '=' + encodeURIComponent(String(prm[k]).slice(0, 80))).join('&');
   t.appUrl = urlApp_();
   t.feedOn = !!feedId_();
   t.pollMin = CONFIG.POLL_MIN;
@@ -279,7 +279,38 @@ function destinatarios_() {
   return L;
 }
 function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function enviarCorreo(to, asunto, lineas, botones) {
+/* Correo tipo "solicitud": datos en renglones, estado y botones para responder sin entrar a CICLO. */
+function tarjetaHtml_(t, url) {
+  const F = 'font-family:Segoe UI,Arial,sans-serif;';
+  const link = a => url ? esc_(url + '?' + String(a || '').replace(/[^\w=&.-]/g, '')) : '#';
+  const logo = '<span style="font-size:26px;font-weight:800;letter-spacing:1px"><span style="color:#0B5E3A">CIC</span><span style="color:#1A9A8A">L</span><span style="color:#E3A21A">O</span></span>';
+  const fila = (k, v) => '<tr><td style="padding:4px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f3;border-radius:10px"><tr><td style="' + F + 'padding:12px 16px;font-size:13px;color:#5d6e65;width:42%">' + esc_(k) + '</td><td style="' + F + 'padding:12px 16px;font-size:14px;color:#16231c;font-weight:600;text-align:right">' + v + '</td></tr></table></td></tr>';
+  const estado = t.estado ? fila('Estado', '<span style="display:inline-block;padding:3px 12px;border-radius:999px;background:#fdf0d3;color:#8a5a00;font-size:12px;font-weight:700">' + esc_(t.estado) + '</span>') : '';
+  const datos = (t.datos || []).slice(0, 10).map(d => fila(d[0], esc_(d[1]))).join('') + estado;
+  const acc = (t.acciones || []).slice(0, 3).map(b => '<a href="' + link(b.a) + '" style="' + F + 'display:inline-block;margin:6px 6px 0;padding:11px 26px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;' + (b.k === 'no' ? 'border:1.5px solid #c9d3ce;color:#16231c;background:#ffffff' : 'background:#0b7a48;color:#ffffff;border:1.5px solid #0b7a48') + '">' + esc_(b.t) + '</a>').join('');
+  const caja = acc ? '<tr><td style="padding:18px 0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e1e7e4;border-radius:12px"><tr><td style="' + F + 'padding:16px;text-align:center"><div style="font-size:15px;font-weight:700;color:#16231c;margin-bottom:6px">' + esc_(t.caja || 'Responde la solicitud') + '</div>' + (t.nota ? '<div style="font-size:12px;color:#5d6e65;margin-bottom:4px">' + esc_(t.nota) + '</div>' : '') + acc + '</td></tr></table></td></tr>' : '';
+  const ver = t.ver ? '<tr><td style="' + F + 'padding:18px 0 0;font-size:13px;color:#5d6e65;text-align:center">También puedes entrar a CICLO y ver la solicitud en detalle. <a href="' + link(t.ver) + '" style="color:#0b7a48;font-weight:700;text-decoration:none">Ir a CICLO →</a></td></tr>' : '';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f6"><tr><td align="center" style="padding:24px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">' +
+    '<tr><td style="background:#eef6f1;padding:22px;text-align:center">' + logo + '</td></tr>' +
+    '<tr><td style="padding:24px 28px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+    '<tr><td style="' + F + 'font-size:22px;font-weight:800;color:#16231c;text-align:center;padding-bottom:14px">' + esc_(t.titulo || 'Solicitud') + '</td></tr>' +
+    (t.hola ? '<tr><td style="' + F + 'font-size:14px;color:#16231c;padding-bottom:14px;line-height:1.5">' + esc_(t.hola) + '</td></tr>' : '') +
+    datos + caja + ver + '</table></td></tr>' +
+    '<tr><td style="' + F + 'padding:14px;font-size:11px;color:#8a9a91;text-align:center;border-top:1px solid #eef1ef">Correo automático de CICLO · Salud Digna. No respondas a este mensaje.</td></tr>' +
+    '</table></td></tr></table>';
+}
+/* Ejecútala una vez desde el editor: pide el permiso de enviar correos y te manda uno de prueba
+   a ti y a los correos registrados en Reglas › Correos de notificación. Revisa también Spam. */
+function probarCorreo() {
+  const yo = Session.getEffectiveUser().getEmail();
+  const lista = [yo].concat(destinatarios_()).filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 15);
+  const t = { titulo: 'Correo de prueba', hola: 'Si te llegó este correo, CICLO ya puede enviar avisos a esta dirección.', datos: [['Enviado a', ''], ['Fecha', new Date().toLocaleString('es-MX')]], estado: 'Prueba', ver: 'perfil=admin' };
+  const res = lista.map(c => { t.datos[0][1] = c; try { MailApp.sendEmail({ to: c, subject: '[CICLO] Correo de prueba', htmlBody: tarjetaHtml_(t, urlApp_()), name: 'CICLO · Salud Digna' }); return 'Enviado: ' + c; } catch (err) { return 'Falló ' + c + ': ' + err.message; } });
+  Logger.log(res.join('\n') + '\nCorreos que quedan hoy: ' + MailApp.getRemainingDailyQuota());
+  return res;
+}
+function enviarCorreo(to, asunto, lineas, botones, tarjeta) {
   to = String(to || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, msg: 'correo no válido' };
   if (destinatarios_().indexOf(to) < 0) return { ok: false, msg: 'el correo no está registrado en CICLO' };
@@ -287,7 +318,7 @@ function enviarCorreo(to, asunto, lineas, botones) {
   const url = urlApp_();
   const L = (lineas || []).slice(0, 12).map(l => '<p style="margin:0 0 10px">' + esc_(l) + '</p>').join('');
   const B = (botones || []).slice(0, 3).map((b, i) => url ? '<a href="' + esc_(url + '?' + String(b.a || '').replace(/[^\w=&.-]/g, '')) + '" style="display:inline-block;margin:6px 8px 0 0;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;' + (i ? 'border:1px solid #0b7a48;color:#0b7a48' : 'background:#0b7a48;color:#ffffff') + '">' + esc_(b.t) + '</a>' : '').join('');
-  const html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLO</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral de Cómputo y Logística Operativa · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLO. No respondas a este mensaje.</p></div>';
+  const html = tarjeta ? tarjetaHtml_(tarjeta, url) : '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLO</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral de Cómputo y Logística Operativa · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLO. No respondas a este mensaje.</p></div>';
   MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLO').slice(0, 180), htmlBody: html, name: 'CICLO · Salud Digna' });
   return { ok: true };
 }

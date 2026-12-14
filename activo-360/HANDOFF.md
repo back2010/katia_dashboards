@@ -149,3 +149,8 @@ activo-360/
 4. Ve a Implementar > Aplicación web.
 
 Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su nombre.
+
+## Correos tipo solicitud y respaldo de pestañas (14 dic 2026)
+- Las solicitudes llegan como tarjeta (logo, renglones de datos, estado "Pendiente", caja "Responde la solicitud"). Se aprueba desde el correo: precio (PRECIO), visto bueno (VB) y depósito (DEPOSITO, elige la cuenta con un clic). Enlace `?abrir=SOL-…&r=ap`; "Rechazar" abre la solicitud en CICLO. Las demás (factura, agenda, decisión, donación) traen "Atender en CICLO".
+- `probarCorreo()` en Code.gs: se ejecuta una vez desde el editor para autorizar el envío y mandar un correo de prueba a ti y a los correos registrados.
+- Botones de perfil del demo: además de `?como=`, dejan el perfil en localStorage (`ciclo-como`, 15 s) por si la URL pierde el parámetro.

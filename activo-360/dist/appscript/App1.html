@@ -128,7 +128,7 @@ function greet(){const d=new Date(),h=d.getHours();const s=h<12?'Buenos días':h
   const f=DIAS[d.getDay()].replace(/^./,c=>c.toUpperCase())+', '+d.getDate()+' de '+MESL[d.getMonth()];return{s,n,f,line:n?`${s}, <b>${esc(n)}</b>`:s}}
 function paintGreet(){const g=greet(),a=alerts();$('#greet').innerHTML=`<div class="gh">${g.line}</div><div class="gs">${g.f} · CICLO</div>`;
   const nb=a.filter(x=>x.l!=='info').length;$('#bell').innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${nb?`<span>${nb}</span>`:''}`;$('#bell').setAttribute('aria-label',`Alertas: ${nb}`)}
-function welcome(){try{if(sessionStorage.getItem('a360-hola'))return;sessionStorage.setItem('a360-hola','1')}catch(e){}
+function welcome(){if(/(^|&|\?)(abrir|como|confirmar|compras|vista|perfil)=/.test(String(window.A360_PARAMS||'')+location.search))return;try{if(sessionStorage.getItem('a360-hola'))return;sessionStorage.setItem('a360-hola','1')}catch(e){}
   const g=greet(),a=alerts(),bad=a.filter(x=>x.l==='bad').length,warn=a.filter(x=>x.l==='warn').length;
   const el=document.createElement('div');el.className='hola';el.innerHTML=`<div class="holac" role="dialog" aria-label="Bienvenida"><img src="${$('.navlogo').src}" alt=""><h2>${g.line}</h2><p>${g.f}</p>
    <div class="holak"><span class="pill p-bad">${bad} urgentes</span><span class="pill p-warn">${warn} por atender</span></div>
@@ -264,17 +264,32 @@ function reqInfo(r,e){const L=[`Equipo: ${eqName(e)} · activo ${e.ID_ACTIVO} ·
   if(r.type==='VB')L.push(e.sal?.tipo==='REUSO'?`Sistemas propone reutilizarlo en ${e.sal.area}.`:'Sistemas propone destruirlo: no enciende.');if(r.type==='DONFACT'||r.type==='REVFIS')L.push(`Donataria: ${e.don?.org||''}`);return L}
 function mailReq(r,e,rec){const t=RT[r.type],who=t.a==='SIS'?tCase(engOf(e)?.nombre||e.INGENIERO):AREAS[t.a];
   mailTo(areaMail(t.a,e)||AREAS[t.a],`[CICLO] ${rec?'Recordatorio: ':''}${t.n} · ${e.sale?.folio||e.ID_ACTIVO}`,[`${who}: tienes que ${t.d}.`,...reqInfo(r,e)],
-    [...(QUICK[r.type]?[{t:QUICK[r.type],a:`abrir=${r.id}&ok=1`}]:[]),{t:'Abrir en CICLO',a:`abrir=${r.id}`}],e,t.a)}
+    [{t:'Abrir en CICLO',a:`abrir=${r.id}`}],e,t.a,reqCard(r,e,rec,who))}
+/* Correo tipo "solicitud" (como los avisos de vacaciones): los datos en renglones y, cuando se puede, Aprobar/Rechazar ahí mismo. */
+function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.tipo==='REUSO';
+  const d=[['Solicitud',t.n],['Equipo',eqName(e)],['Activo',e.ID_ACTIVO],['Clínica',tCase(e.CLINICA)]];
+  if(r.type==='PRECIO'&&e.price?.aut!=null)d.push(['Precio sugerido',money(e.price.aut)]);else if(r.amount!=null)d.push(['Monto, IVA incluido',money(r.amount)]);
+  if(e.sale)d.push(['Venta',e.sale.folio],['Comprador',nom(e.buyer)]);
+  if(r.type==='DEPOSITO'&&e.pay?.file)d.push(['Comprobante',e.pay.file]);
+  if(r.type==='VB')d.push(['Propuesta de Sistemas',reu?`Reutilizarlo en ${e.sal.area}`:'Destruirlo: no enciende']);
+  if((r.type==='DONFACT'||r.type==='REVFIS')&&e.don?.org)d.push(['Donataria',e.don.org]);
+  d.push(['Solicitado el',fd(r.created)]);if(r.dl)d.push(['Fecha límite',fd(r.dl)]);
+  const acc={PRECIO:[{t:'Rechazar o cambiar',a:A,k:'no'},{t:`Autorizar ${money(e.price?.aut)}`,a:A+'&r=ap'}],
+    VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
+    DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}]}[r.type];
+  const nota={FACTURA:'Para esta necesitas adjuntar la factura.',AGENDA:'Para esta necesitas elegir la fecha de entrega.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
+  return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
+    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'Si lo recibiste, solo eliges la cuenta y listo.':''):nota,acciones:acc||[{t:'Atender en CICLO',a:A}],ver:acc?A:''}}
 function curReq(e){return S.reqs.find(r=>r.eq===e._i&&r.state==='Pendiente')}
 function closeReq(r,state){if(!r)return;r=S.reqs.find(x=>x.id===r.id)||r;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
 /* Correos: siempre quedan en la bandeja simulada; con Apps Script y un correo real, también se envían. */
 let MUTE=0;
-function mailTo(to,subj,lines,btns,e,area){if(!to)return;const m={d:S.today,to,subj,lines:lines||[],btns:btns||[],eq:e?e._i:null,area:area||''};S.mails.unshift(m);if(S.mails.length>150)S.mails.length=150;
+function mailTo(to,subj,lines,btns,e,area,card){if(!to)return;const m={d:S.today,to,subj,lines:lines||[],btns:btns||[],eq:e?e._i:null,area:area||''};if(card)m.card=card;S.mails.unshift(m);if(S.mails.length>150)S.mails.length=150;
   if(GAS&&!MUTE&&C().enviar!==false&&okMail(to)&&!/@demo\./i.test(to)){m.st='Por enviar';MAILQ.push(m);push()}
   else m.st=/@demo\./i.test(to)?'Simulado (correo de ejemplo)':/@/.test(to)?'Simulado':'Simulado (sin correo registrado)'}
 /* Los correos reales salen después de guardar el estado en la hoja (el servidor solo envía a correos registrados). */
 const MAILQ=[];
-function mailFlush(){MAILQ.splice(0).forEach(m=>google.script.run.withSuccessHandler(r=>{m.st=r&&r.ok?'Enviado':'No enviado: '+(r&&r.msg||'');saveLocal();push()}).withFailureHandler(err=>{m.st='No enviado: '+(err&&err.message||err);saveLocal()}).enviarCorreo(m.to,m.subj,m.lines,m.btns))}
+function mailFlush(){MAILQ.splice(0).forEach(m=>google.script.run.withSuccessHandler(r=>{m.st=r&&r.ok?'Enviado':'No enviado: '+(r&&r.msg||'');saveLocal();push()}).withFailureHandler(err=>{m.st='No enviado: '+(err&&err.message||err);saveLocal()}).enviarCorreo(m.to,m.subj,m.lines,m.btns,m.card||null))}
 const mail=(to,subj,body,e)=>mailTo(to,subj,String(body||'').split('\n'),[],e);
 function addFile(e,name){if(!e.sale)return;e.sale.files.push({d:S.today,name});log('POST','https://www.googleapis.com/upload/drive/v3/files','g',{carpeta:'CICLO / Ventas / '+e.sale.folio,archivo:name},'Guarda el documento en la carpeta de la venta en Drive.')}
 
@@ -639,7 +654,7 @@ function comoPerfil(k){const e=demoEq();S.dxId=null;
   else if(k==='com'){const u=cuentaPrueba();if(u&&e){u.ciudad=e.MUNICIPIO}if(u)setSes(u.id);setRole('com');go('bazar')}
   else if(ROLES[k])setRole(k);else setRole('admin');try{history.replaceState(null,'',location.pathname)}catch(x){}}
 function demoLinks(){const base=(GAS&&window.A360_URL)||location.href.split('?')[0].split('#')[0];
-  return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}
+  return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener" data-como="${k}">${t} ↗</a>`).join('')}
 function demoCard(){const e=demoEq(),g=e&&engOf(e);
   return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(String(e.MUNICIPIO||'').trim()))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
   <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div>${e?`<p class="note" style="margin:12px 0 6px">Abre una pestaña por perfil (cada botón abre una nueva, ya en su perfil):</p><div class="row" style="gap:6px;flex-wrap:wrap">${demoLinks()}</div>`:''}</div>`}

@@ -626,3 +626,15 @@ body.no-adm .adm{display:none}
 .roi-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
 .roi-r{display:flex;flex-direction:column;padding:10px 12px;border-radius:10px;background:var(--surface2)}
 .roi-r b{font-size:18px}.roi-r.tot{background:var(--sd-soft)}.roi-r.tot b{color:var(--sd)}
+
+/* Correo tipo solicitud (igual que el que llega a la bandeja) */
+.mc{background:#f6f7f6;padding:14px}
+.mc-logo{background:#eef6f1;border-radius:14px 14px 0 0;padding:14px;text-align:center}.mc-logo img{height:48px;width:auto}
+.mc-b{background:#fff;border-radius:0 0 14px 14px;padding:18px 20px;display:grid;gap:6px}
+.mc-b h3{margin:0 0 6px;text-align:center;font-size:20px}.mc-b>p{margin:0 0 6px;line-height:1.5}
+.mc-r{display:flex;justify-content:space-between;gap:12px;background:#f2f4f3;border-radius:10px;padding:10px 14px;font-size:13px}.mc-r span{color:#5d6e65}.mc-r b{text-align:right}
+.mc-pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#fdf0d3;color:#8a5a00;font-size:12px}
+.mc-box{margin-top:10px;border:1px solid #e1e7e4;border-radius:12px;padding:14px;display:grid;gap:8px;text-align:center}
+.mc-box .btn:not(.p){background:#fff;color:#16231c;border-color:#c9d3ce}
+.mc-ver{margin:10px 0 0;text-align:center;font-size:13px;color:#5d6e65}.mc-ver a{color:#0b7a48;font-weight:700;text-decoration:none}
+.done-i{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:800;background:#e1f4e8;color:#1f8a4c}.done-i.n{background:#e3ecfb;color:#2b5fb3;font-style:italic;font-family:Georgia,serif}
