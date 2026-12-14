@@ -290,8 +290,8 @@ function carpetaVentas_(folio) {
   return sub.hasNext() ? sub.next() : raiz.createFolder(n);
 }
 function guardarArchivo(folio, nombre, data) {
-  const m = /^data:(application\/pdf|image\/png|image\/jpeg|text\/xml);base64,([A-Za-z0-9+\/=]+)$/.exec(String(data || ''));
-  if (!m) return { ok: false, msg: 'solo se aceptan PDF, XML, PNG o JPG' };
+  const m = /^data:(application\/pdf|image\/png|image\/jpeg|text\/xml|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet);base64,([A-Za-z0-9+\/=]+)$/.exec(String(data || ''));
+  if (!m) return { ok: false, msg: 'solo se aceptan PDF, XML, PNG, JPG o Excel' };
   const bytes = Utilities.base64Decode(m[2]);
   if (bytes.length > 8 * 1024 * 1024) return { ok: false, msg: 'el archivo pesa más de 8 MB' };
   const nom = String(nombre || 'archivo').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
@@ -315,7 +315,7 @@ function tarjetaHtml_(t, url) {
   const logo = '<span style="font-size:26px;font-weight:800;letter-spacing:1px"><span style="color:#0B5E3A">CIC</span><span style="color:#1A9A8A">L</span><span style="color:#E3A21A">O</span></span>';
   const fila = (k, v) => '<tr><td style="padding:4px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f3;border-radius:10px"><tr><td style="' + F + 'padding:12px 16px;font-size:13px;color:#5d6e65;width:42%">' + esc_(k) + '</td><td style="' + F + 'padding:12px 16px;font-size:14px;color:#16231c;font-weight:600;text-align:right">' + v + '</td></tr></table></td></tr>';
   const estado = t.estado ? fila('Estado', '<span style="display:inline-block;padding:3px 12px;border-radius:999px;background:#fdf0d3;color:#8a5a00;font-size:12px;font-weight:700">' + esc_(t.estado) + '</span>') : '';
-  const datos = (t.datos || []).slice(0, 10).map(d => fila(d[0], esc_(d[1]))).join('') + estado;
+  const datos = (t.datos || []).slice(0, 22).map(d => fila(d[0], esc_(d[1]))).join('') + estado;
   const acc = (t.acciones || []).slice(0, 3).map(b => '<a href="' + link(b.a) + '" style="' + F + 'display:inline-block;margin:6px 6px 0;padding:11px 26px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;' + (b.k === 'no' ? 'border:1.5px solid #c9d3ce;color:#16231c;background:#ffffff' : 'background:#0b7a48;color:#ffffff;border:1.5px solid #0b7a48') + '">' + esc_(b.t) + '</a>').join('');
   const caja = acc ? '<tr><td style="padding:18px 0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e1e7e4;border-radius:12px"><tr><td style="' + F + 'padding:16px;text-align:center"><div style="font-size:15px;font-weight:700;color:#16231c;margin-bottom:6px">' + esc_(t.caja || 'Responde la solicitud') + '</div>' + (t.nota ? '<div style="font-size:12px;color:#5d6e65;margin-bottom:4px">' + esc_(t.nota) + '</div>' : '') + acc + '</td></tr></table></td></tr>' : '';
   const ver = t.ver ? '<tr><td style="' + F + 'padding:18px 0 0;font-size:13px;color:#5d6e65;text-align:center">También puedes entrar a CICLO y ver la solicitud en detalle. <a href="' + link(t.ver) + '" style="color:#0b7a48;font-weight:700;text-decoration:none">Ir a CICLO →</a></td></tr>' : '';

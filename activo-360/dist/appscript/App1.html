@@ -272,6 +272,7 @@ function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.ti
   if(r.type==='PRECIO'&&e.price?.aut!=null)d.push(['Precio sugerido',money(e.price.aut)]);else if(r.amount!=null)d.push(['Monto, IVA incluido',money(r.amount)]);
   if(e.sale)d.push(['Venta',e.sale.folio],['Comprador',nom(e.buyer)]);
   if(r.type==='DEPOSITO'){d.push(['Concepto esperado',e.sale?.folio||''],['Cuenta destino (CLABE)',C().banco.clabe]);if(e.pay?.date)d.push(['Fecha del comprobante',fd(e.pay.date)]);if(e.pay?.file)d.push(['Váucher (adjunto)',e.pay.file])}
+  if(r.type==='FACTURA'){const x=solFactura(e);d.splice(0,d.length,['Solicitud','Solicitud de factura'],['Empresa que factura',x.empresa],['Forma de pago',x.forma],['Método de pago',x.metodo],['Uso del CFDI',x.uso],['Razón social',x.razon],['Régimen fiscal',x.regimen],['RFC',x.rfc],['Código postal',x.cp],['Clínica',x.clinica],['Descripción',x.desc],['Clave SAT',String(x.sat)],['# Activo fijo',x.activo],['Precio unitario',money2(x.pu)],['IVA 16 %',money2(x.iva)],['Total',money2(x.total)],['Observaciones',x.obs],['Venta',e.sale?.folio||''])}
   if(r.type==='SALIDA'){if(e.fac)d.push(['Factura (adjunta)',e.fac]);if(e.pay?.cuenta)d.push(['Depósito recibido en',e.pay.cuenta])}
   if(r.type==='VB')d.push(['Propuesta de Sistemas',reu?`Reutilizarlo en ${e.sal.area}`:'Destruirlo: no enciende']);
   if((r.type==='DONFACT'||r.type==='REVFIS')&&e.don?.org)d.push(['Donataria',e.don.org]);
@@ -280,10 +281,10 @@ function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.ti
     VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
     DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}],
     SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}]}[r.type];
-  const adj=r.type==='DEPOSITO'?[e.pay?.fileId]:r.type==='SALIDA'?[e.facId,e.pay?.fileId]:[];
-  const nota={FACTURA:'Para esta necesitas adjuntar la factura.',AGENDA:'Activo Fijo ya autorizó la salida. Elige la fecha y hora de entrega con el comprador.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
+  const adj=r.type==='DEPOSITO'?[e.pay?.fileId]:r.type==='SALIDA'?[e.facId,e.pay?.fileId]:r.type==='FACTURA'?[e.solFacId]:[];
+  const nota={FACTURA:'El formato de solicitud de factura viene adjunto en Excel. Cuando la emitas, adjúntala en CICLO: se envía a Activo Fijo para que autorice la salida.',AGENDA:'Activo Fijo ya autorizó la salida. Elige la fecha y hora de entrega con el comprador.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
   return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
-    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'El váucher viene adjunto. Si lo recibiste, solo eliges la cuenta y listo.':r.type==='SALIDA'?'La factura viene adjunta a este correo.':''):nota,acciones:acc||[{t:r.type==='AGENDA'?'Agendar entrega':'Atender en CICLO',a:A}],ver:acc?A:'',adjuntos:adj.filter(x=>x&&!/^loc/.test(x)),adjN:adj.filter(Boolean)}}
+    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'El váucher viene adjunto. Si lo recibiste, solo eliges la cuenta y listo.':r.type==='SALIDA'?'La factura viene adjunta a este correo.':''):nota,acciones:acc||[{t:r.type==='AGENDA'?'Agendar entrega':r.type==='FACTURA'?'Adjuntar la factura':'Atender en CICLO',a:A}],ver:acc?A:'',adjuntos:adj.filter(x=>x&&!/^loc/.test(x)),adjN:adj.filter(Boolean)}}
 function curReq(e){return S.reqs.find(r=>r.eq===e._i&&r.state==='Pendiente')}
 function closeReq(r,state){if(!r)return;r=S.reqs.find(x=>x.id===r.id)||r;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
 /* Correos: siempre quedan en la bandeja simulada; con Apps Script y un correo real, también se envían. */
@@ -404,7 +405,7 @@ function genTI(){
    Publicada: se guardan en Drive (carpeta "CICLO · Ventas/<folio>") y viajan adjuntos en el correo del área.
    En este archivo: se quedan en el navegador. */
 const ARCH={};
-const MIMES={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',xml:'text/xml'};
+const MIMES={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',xml:'text/xml',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
 function readArch(file,cb){const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=MIMES[ext];if(!mime){toast('Sube un PDF, XML, PNG o JPG');return}
   if(file.size>8*1024*1024){toast('El archivo pesa más de 8 MB');return}
   const rd=new FileReader();rd.onload=()=>cb({name:file.name,mime,data:'data:'+mime+';base64,'+String(rd.result).split(',')[1]});rd.readAsDataURL(file)}
@@ -421,8 +422,8 @@ const blobUrl=d=>{const [h,b]=d.split(',');const bin=atob(b),u=new Uint8Array(bi
 const archBox=(id,name,h=380)=>`<div class="arch" data-arch="${esc(id||'')}" data-h="${h}"><span class="note">${id?'Cargando '+esc(name||'archivo')+'…':'Sin archivo'}</span></div>`;
 function archVer(root){(root||document).querySelectorAll('[data-arch]').forEach(el=>{const id=el.dataset.arch;if(!id||el.dataset.ok)return;el.dataset.ok=1;
   getArch(id,f=>{if(!f){el.innerHTML='<span class="note">No se encontró el archivo en este navegador. En la versión publicada queda en Drive.</span>';return}
-    const u=blobUrl(f.data),img=/^image\//.test(f.mime),xml=/xml/.test(f.mime);
-    el.innerHTML=(img?`<img src="${u}" alt="${esc(f.name)}">`:xml?`<pre>${esc(atob(f.data.split(',')[1]).slice(0,4000))}</pre>`:`<iframe src="${u}" title="${esc(f.name)}" style="height:${el.dataset.h}px"></iframe>`)+`<a class="btn sm" href="${u}" download="${esc(f.name)}" target="_blank" rel="noopener">Abrir o descargar ${esc(f.name)}</a>`})})}
+    const u=blobUrl(f.data),img=/^image\//.test(f.mime),xls=/spreadsheet/.test(f.mime),xml=!xls&&/xml/.test(f.mime);let tab='';if(xls)try{const wb=XLSX.read(f.data.split(',')[1],{type:'base64'});tab=`<div class="xls">${XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]],{header:'',footer:''})}</div>`}catch(x){}
+    el.innerHTML=(xls?tab:img?`<img src="${u}" alt="${esc(f.name)}">`:xml?`<pre>${esc(atob(f.data.split(',')[1]).slice(0,4000))}</pre>`:`<iframe src="${u}" title="${esc(f.name)}" style="height:${el.dataset.h}px"></iframe>`)+`<a class="btn sm" href="${u}" download="${esc(f.name)}" target="_blank" rel="noopener">Abrir o descargar ${esc(f.name)}</a>`})})}
 /* Ejemplos para el demo: un comprobante SPEI y una factura dibujados con los datos de la venta. */
 function ejemploPng(tipo,e){const c=document.createElement('canvas');c.width=900;c.height=tipo==='fac'?1100:1000;const g=c.getContext('2d'),b=C().banco,amt=e.pay?.amount||0;
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);const T=(t,x,y,sz,col,w)=>{g.fillStyle=col||'#16231C';g.font=(w||'400')+' '+sz+'px Arial';g.fillText(t,x,y)};
@@ -435,6 +436,29 @@ function ejemploPng(tipo,e){const c=document.createElement('canvas');c.width=900
     [['Fecha y hora',fd(S.today)+' · 10:24'],['Ordenante',nom(e.buyer||'Comprador')],['Banco destino',b.banco],['Beneficiario',b.titular],['CLABE destino',b.clabe],['Concepto',e.sale?.folio||''],['Clave de rastreo','DEMO'+String(Date.now()).slice(-10)]].forEach(([k,v],i)=>row(k,String(v),370+i*66));
     T('Ejemplo para la demostración de CICLO. No es un comprobante real.',60,900,20,'#C0392B','700')}
   return {name:tipo==='fac'?'factura_'+(e.sale?.folio||'')+'.png':'comprobante_'+(e.sale?.folio||'')+'.png',mime:'image/png',data:c.toDataURL('image/png')}}
+
+/* ---------- Solicitud de factura (formato de Facturación) ----------
+   Al confirmar el depósito, CICLO llena el formato y lo manda adjunto a Facturación. */
+const SAT={Escritorio:43201503,Laptop:43211508,Impresora:45101515,Celular:43191501,Monitor:43211902};
+function solFactura(e){const K=C(),f=K.fac||{},tot=+(e.pay?.amount||e.price?.aut||0),pu=Math.round(tot/1.16*100)/100,iva=Math.round((tot-pu)*100)/100;
+  const desc=`${eqName(e)} NS: ${e.NUM_SERIE||''}`.trim(),cliC=tCase(e.sale?.clinica||e.CLINICA);
+  return {empresa:f.empresa||'SALUD DIGNA',forma:'03 - TRANSFERENCIA',metodo:'PUE-PAGO EN UNA SOLA EXHIBICION',uso:'S01-SIN EFECTOS FISCALES',razon:'PUBLICO EN GENERAL',regimen:'616-SIN OBLIGACIONES FISCALES',rfc:'XAXX010101000',
+    cp:f.cp||'Por configurar',clinica:cliC,predial:'De requerirse',cant:1,unidad:'PIEZA',codigo:'NA',desc,sat:SAT[e.TIPO_EQUIPO]||43201503,activo:e.ID_ACTIVO,pu,sub:pu,iva,total:tot,
+    comprador:nom(e.buyer),obs:`COMPRADOR: ${nom(e.buyer)}, CLINICA/CSI: ${cliC}, NUMERO DE ACTIVO: ${e.ID_ACTIVO}`}}
+function solFacturaArch(e){const x=solFactura(e),B=v=>['',...v];
+  const aoa=[[],B(['FORMATO SOLICITUD DE FACTURA']),[],B(['QUE EMPRESA REALIZARA LA FACTURA:','','',x.empresa]),[],[],B(['FORMA DE PAGO:','','',x.forma]),B(['METODO DE PAGO:','','',x.metodo]),B(['USO DEL CFDI:','','',x.uso]),[],[],[],[],
+    B(['RAZÓN SOCIAL :','',x.razon]),B(['Régimen fiscal:','',x.regimen]),B(['RFC:','',x.rfc]),B(['Código postal:','',x.cp]),B(['CLINICA:','',x.clinica]),[],B(['Clave predial o catastral','',x.predial]),[],
+    B(['CANT','UNIDAD DE MEDIDA','CODIGO PRODUCTO','DESCRIPCIÓN','CLAVE SAT',' # ACTIVO FIJO','PRECIO UNITARIO','IMPORTE']),B([x.cant,x.unidad,x.codigo,x.desc,x.sat,x.activo,x.pu,x.pu]),[],[],[],
+    B(['','','','','','','Sub-total',x.sub]),B(['','','','','','','IVA 16 %',x.iva]),B(['OBSERVACIONES:','',x.obs,'','','','TOTAL',x.total]),[],[],[],
+    B(['COMPRADOR:',x.comprador]),B(['CLINICA/CSI:',x.clinica]),B(['NUMERO DE ACTIVO:',x.activo]),B(['DESCRIPCION',x.desc])];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:3},{wch:30},{wch:18},{wch:34},{wch:44},{wch:12},{wch:16},{wch:16},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Hoja1');const b64=XLSX.write(wb,{type:'base64',bookType:'xlsx'});
+  return {name:`Solicitud_factura_${e.sale?.folio||e.ID_ACTIVO}.xlsx`,mime:MIMES.xlsx,data:'data:'+MIMES.xlsx+';base64,'+b64}}
+function pedirFactura(e){let done=false;const go=id=>{if(done)return;done=true;if(id){e.solFacId=id;addFile(e,`Solicitud_factura_${e.sale?.folio||''}.xlsx`,id)}newReq('FACTURA',e,{amount:e.pay.amount});save();render()};
+  let f=null;try{f=solFacturaArch(e)}catch(x){}if(!f){go(null);return}
+  saveArch(e,f,a=>go(a.id));if(GAS)setTimeout(()=>go(null),20000)}
+function fSolFac(e){const x=solFactura(e);fDrawer('Solicitud de factura',`${fEq(e)}<div class="dxr">${[['Empresa que factura',x.empresa],['Forma de pago',x.forma],['Método de pago',x.metodo],['Uso del CFDI',x.uso],['Razón social',x.razon],['Régimen fiscal',x.regimen],['RFC',x.rfc],['Código postal',x.cp],['Clínica',x.clinica],['Descripción',x.desc],['Clave SAT',x.sat],['# Activo fijo',x.activo],['Precio unitario',money2(x.pu)],['IVA 16 %',money2(x.iva)],['Total',money2(x.total)],['Observaciones',x.obs]].map(([k,v])=>`<div><span class="note">${k}</span><b>${esc(String(v))}</b></div>`).join('')}</div>
+  <h3>Formato en Excel</h3>${archBox(e.solFacId,'la solicitud')}`);archVer($('#drawer'))}
 
 /* ---------- Flujo de venta ---------- */
 function release(e,why){S.reqs.filter(r=>r.eq===e._i&&r.state==='Pendiente').forEach(r=>closeReq(r,'Cancelada'));const em=e.sale?.email;
