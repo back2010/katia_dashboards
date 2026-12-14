@@ -154,3 +154,11 @@ Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su
 - Las solicitudes llegan como tarjeta (logo, renglones de datos, estado "Pendiente", caja "Responde la solicitud"). Se aprueba desde el correo: precio (PRECIO), visto bueno (VB) y depósito (DEPOSITO, elige la cuenta con un clic). Enlace `?abrir=SOL-…&r=ap`; "Rechazar" abre la solicitud en CICLO. Las demás (factura, agenda, decisión, donación) traen "Atender en CICLO".
 - `probarCorreo()` en Code.gs: se ejecuta una vez desde el editor para autorizar el envío y mandar un correo de prueba a ti y a los correos registrados.
 - Botones de perfil del demo: además de `?como=`, dejan el perfil en localStorage (`ciclo-como`, 15 s) por si la URL pierde el parámetro.
+
+## Venta con váucher, factura a Activo Fijo y 3 correos al comprador (14 dic 2026)
+- El váucher y la factura se guardan como archivo: en Apps Script van a Drive (`CICLO · Ventas/<folio>`, `guardarArchivo`/`getArchivo`, descripción "CICLO") y viajan adjuntos en el correo del área (`tarjeta.adjuntos`). En el archivo local quedan en el navegador (`ciclo-arch-*`).
+- Ingresos ve el váucher dentro de "Validar depósito" (y en el correo, adjunto).
+- Nueva etapa `SALIDA` (solicitud SALIDA, área AF): Facturación adjunta el CFDI → se envía a Activo Fijo → AF revisa la factura y autoriza la salida (botón en CICLO o "Autorizar salida" desde el correo) → AGENDA al ingeniero.
+- Correos al comprador de su compra: solo 3 (apartaste/deposita en 1 día con cuenta y concepto; recibimos tu pago; ya puedes recoger con fecha, hora e ingeniero + gracias). Se quitó el de factura y el de entrega registrada. Se conserva el aviso de apartado liberado.
+- Reglas › Correos: correo de Sistemas (respaldo) y casilla para mandar todos los avisos de ingenieros ahí (demo); cuenta para depósitos editable (banco, titular, CLABE).
+- Botones de ejemplo: "Usar comprobante de ejemplo" (comprador) y "Usar factura de ejemplo" (Facturación) generan una imagen con los datos de la venta.

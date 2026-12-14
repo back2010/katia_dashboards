@@ -279,6 +279,35 @@ function destinatarios_() {
   return L;
 }
 function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+/* ================= Archivos de la venta (váucher y factura) =================
+   Se guardan en Drive, en "CICLO · Ventas/<folio>", y viajan adjuntos en el correo del área.
+   Solo se leen o adjuntan archivos que CICLO creó (descripción "CICLO"). */
+function carpetaVentas_(folio) {
+  const it = DriveApp.getFoldersByName('CICLO · Ventas');
+  const raiz = it.hasNext() ? it.next() : DriveApp.createFolder('CICLO · Ventas');
+  const n = String(folio || '').replace(/[^\w.-]/g, '').slice(0, 40) || 'sin-folio';
+  const sub = raiz.getFoldersByName(n);
+  return sub.hasNext() ? sub.next() : raiz.createFolder(n);
+}
+function guardarArchivo(folio, nombre, data) {
+  const m = /^data:(application\/pdf|image\/png|image\/jpeg|text\/xml);base64,([A-Za-z0-9+\/=]+)$/.exec(String(data || ''));
+  if (!m) return { ok: false, msg: 'solo se aceptan PDF, XML, PNG o JPG' };
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > 8 * 1024 * 1024) return { ok: false, msg: 'el archivo pesa más de 8 MB' };
+  const nom = String(nombre || 'archivo').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
+  const f = carpetaVentas_(folio).createFile(Utilities.newBlob(bytes, m[1], nom));
+  f.setDescription('CICLO');
+  return { ok: true, id: f.getId() };
+}
+function archivoCiclo_(id) {
+  try { const f = DriveApp.getFileById(String(id || '')); return f.getDescription() === 'CICLO' ? f : null; } catch (e) { return null; }
+}
+function getArchivo(id) {
+  const f = archivoCiclo_(id);
+  if (!f) return null;
+  const b = f.getBlob(), t = b.getContentType();
+  return { name: f.getName(), mime: t, data: 'data:' + t + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+}
 /* Correo tipo "solicitud": datos en renglones, estado y botones para responder sin entrar a CICLO. */
 function tarjetaHtml_(t, url) {
   const F = 'font-family:Segoe UI,Arial,sans-serif;';
@@ -319,6 +348,7 @@ function enviarCorreo(to, asunto, lineas, botones, tarjeta) {
   const L = (lineas || []).slice(0, 12).map(l => '<p style="margin:0 0 10px">' + esc_(l) + '</p>').join('');
   const B = (botones || []).slice(0, 3).map((b, i) => url ? '<a href="' + esc_(url + '?' + String(b.a || '').replace(/[^\w=&.-]/g, '')) + '" style="display:inline-block;margin:6px 8px 0 0;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;' + (i ? 'border:1px solid #0b7a48;color:#0b7a48' : 'background:#0b7a48;color:#ffffff') + '">' + esc_(b.t) + '</a>' : '').join('');
   const html = tarjeta ? tarjetaHtml_(tarjeta, url) : '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;color:#16231c"><div style="font-size:22px;font-weight:800;color:#0b7a48">CICLO</div><div style="font-size:12px;color:#5d6e65;margin-bottom:16px">Control Integral de Cómputo y Logística Operativa · Salud Digna</div>' + L + '<div style="margin-top:8px">' + B + '</div><p style="margin-top:22px;font-size:11px;color:#5d6e65">Correo automático de CICLO. No respondas a este mensaje.</p></div>';
-  MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLO').slice(0, 180), htmlBody: html, name: 'CICLO · Salud Digna' });
+  const adj = ((tarjeta && tarjeta.adjuntos) || []).slice(0, 3).map(archivoCiclo_).filter(Boolean).map(f => f.getBlob());
+  MailApp.sendEmail({ to: to, subject: String(asunto || 'CICLO').slice(0, 180), htmlBody: html, name: 'CICLO · Salud Digna', attachments: adj });
   return { ok: true };
 }

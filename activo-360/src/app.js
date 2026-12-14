@@ -44,24 +44,25 @@ const RT={
   AGENDA:{n:'Agendar entrega',a:'SIS',d:'preparar el equipo y agendar la entrega con el comprador'},
   DONFACT:{n:'Factura de la donataria',a:'AF',d:'adjuntar la factura de la donataria y el acta de recepción'},
   VB:{n:'Visto bueno de salida',a:'AF',d:'aprobar la reutilización o la destrucción que propone Sistemas'},
+  SALIDA:{n:'Autorizar salida',a:'AF',d:'revisar la factura y autorizar la salida del equipo vendido'},
   REVFIS:{n:'Revisión fiscal de donación',a:'FIS',d:'revisar que la factura de la donataria cumpla los requisitos fiscales'},
 };
 const ST={
   VIGENTE:['Vigente','p-ok'],ALERTA:['Alerta: cumple vida útil en ≤3 meses','p-warn'],VENCIDO:['Cumplió vida útil','p-bad'],
   CONFIRMADO:['Por diagnosticar','p-info'],PRECIO:['En Activo Fijo (precio)','p-hm'],PUBLICADO:['Disponible en Bazar','p-sd'],SUBASTA:['En subasta','p-warn'],
   PAGO:['Apartado · esperando transferencia','p-warn'],DEPOSITO:['Apartado · Ingresos valida','p-hm'],
-  FACTURA:['Vendido · en Facturación','p-info'],AGENDA:['Vendido · por agendar entrega','p-info'],ENTREGA:['Vendido · cita de entrega','p-info'],
+  FACTURA:['Vendido · en Facturación','p-info'],SALIDA:['Vendido · Activo Fijo autoriza la salida','p-info'],AGENDA:['Vendido · por agendar entrega','p-info'],ENTREGA:['Vendido · cita de entrega','p-info'],
   ENTREGADO:['Vendido y entregado','p-ok'],DESTRUCCION:['Para destrucción certificada','p-mut'],RECOLECCION:['Recolección programada','p-mut'],DESTRUIDO:['Destruido (certificado)','p-mut'],
   REUSO_VB:['Reutilización · espera visto bueno','p-info'],REUSO:['Reutilización aprobada · por reasignar','p-info'],REUSADO:['Reasignado en la clínica','p-ok'],DEST_VB:['Destrucción · espera visto bueno','p-info'],
   DONACION:['Donación · por entregar','p-info'],DONADO_FACT:['Donado · falta factura de la donataria','p-warn'],DONADO:['Donado','p-ok']
 };
-const SOLD=['FACTURA','AGENDA','ENTREGA','ENTREGADO'],FROZEN=['PAGO','DEPOSITO'],DESTR=['DESTRUCCION','RECOLECCION','DESTRUIDO'],DON=['DONACION','DONADO_FACT','DONADO'];
+const SOLD=['FACTURA','SALIDA','AGENDA','ENTREGA','ENTREGADO'],FROZEN=['PAGO','DEPOSITO'],DESTR=['DESTRUCCION','RECOLECCION','DESTRUIDO'],DON=['DONACION','DONADO_FACT','DONADO'];
 const DFLOW=[['Por entregar','DONACION'],['Factura donataria','DONADO_FACT'],['Donado','DONADO']];
 const RFLOW=[['Visto bueno','REUSO_VB'],['Reasignar','REUSO'],['Reasignado','REUSADO']],XFLOW=[['Visto bueno','DEST_VB'],['Recolección','DESTRUCCION'],['Certificado','RECOLECCION'],['Destruido','DESTRUIDO']];
 const REUS=['REUSO_VB','REUSO','REUSADO'];
-const FLOW=[['Diagnóstico','CONFIRMADO'],['Precio AF','PRECIO'],['En Bazar','PUBLICADO'],['Apartado y pago','PAGO'],['Ingresos','DEPOSITO'],['Factura','FACTURA'],['Agenda','AGENDA'],['Entrega','ENTREGA'],['Cerrado','ENTREGADO']];
+const FLOW=[['Diagnóstico','CONFIRMADO'],['Precio AF','PRECIO'],['En Bazar','PUBLICADO'],['Apartado y pago','PAGO'],['Ingresos','DEPOSITO'],['Factura','FACTURA'],['Salida AF','SALIDA'],['Agenda','AGENDA'],['Entrega','ENTREGA'],['Cerrado','ENTREGADO']];
 const flowIdx=p=>p==='SUBASTA'?2:FLOW.findIndex(f=>f[1]===p);
-const OWNER={REUSO_VB:'AF',REUSO:'SIS',DEST_VB:'AF',DESTRUCCION:'SIS',RECOLECCION:'SIS',CONFIRMADO:'SIS',PRECIO:'AF',PUBLICADO:'COM',SUBASTA:'COM',PAGO:'COM',DEPOSITO:'ING',FACTURA:'FAC',AGENDA:'SIS',ENTREGA:'SIS',DONACION:'SIS',DONADO_FACT:'AF'};
+const OWNER={REUSO_VB:'AF',REUSO:'SIS',DEST_VB:'AF',DESTRUCCION:'SIS',RECOLECCION:'SIS',CONFIRMADO:'SIS',PRECIO:'AF',PUBLICADO:'COM',SUBASTA:'COM',PAGO:'COM',DEPOSITO:'ING',FACTURA:'FAC',SALIDA:'AF',AGENDA:'SIS',ENTREGA:'SIS',DONACION:'SIS',DONADO_FACT:'AF'};
 const BUYERS=['Ana Gómez · Recepción','Luis Peña · Ultrasonido','Carla Ruiz · Optometría','Mario Soto · Almacén','Elena Vidal · Laboratorio','Iris Castro · Nutrición'];
 // Horas-hombre por equipo vendido (supuestos editables en la reunión con cada área)
 const HH_MANUAL=[['Diagnóstico y listado en Excel','Sistemas',.75],['Tabulador y publicación del equipo','Activo Fijo',.5],['Atención de ticket y verificación de existencia','Activo Fijo',.5],['Formato impreso, firma y escaneo','Colaborador / Activo Fijo',.5],['Envío de link de pago y seguimiento','Activo Fijo',.25],['Llevar la ficha a Ingresos y confirmar','Activo Fijo / Ingresos',.35],['Solicitud y emisión de factura por correo','Activo Fijo / Facturación',.4],['Avisos y entrega','Activo Fijo / Sistemas',.5]];
@@ -255,7 +256,7 @@ function log(){}
 function notify(to,txt,kind){S.notifs.unshift({d:S.today,to,txt,kind:kind||'info'})}
 function newReq(type,e,extra){const r={id:'SOL-'+(++S.seq),type,eq:e._i,created:S.today,last:S.today,state:'Pendiente',rem:0,esc:false,res:null,amount:extra?.amount??null,dl:extra?.dl||null};S.reqs.unshift(r);mailReq(r,e,false);return r}
 const engOf=e=>engList().find(g=>g.clinicas.includes(e.CLINICA))||null;
-const areaMail=(a,e)=>a==='SIS'?(engOf(e)?.correo||''):((C().correos||{})[a]||'');
+const areaMail=(a,e)=>{const c=C().correos||{};if(a==='SIS')return (c.sisTodo&&c.SIS)||engOf(e)?.correo||c.SIS||'';return c[a]||''};
 const QUICK={PRECIO:'Autorizar precio sugerido',VB:'Aprobar'};
 function reqInfo(r,e){const L=[`Equipo: ${eqName(e)} · activo ${e.ID_ACTIVO} · ${tCase(e.CLINICA)}`];if(e.sale)L.push(`Venta ${e.sale.folio} · comprador ${e.buyer} · factura a público en general`);
   if(r.amount!=null)L.push(`Monto: ${money(r.amount)}, IVA incluido`);if(r.type==='DEPOSITO')L.push(`Comprobante: ${e.pay?.file||'adjunto'}`);
@@ -268,16 +269,19 @@ function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.ti
   const d=[['Solicitud',t.n],['Equipo',eqName(e)],['Activo',e.ID_ACTIVO],['Clínica',tCase(e.CLINICA)]];
   if(r.type==='PRECIO'&&e.price?.aut!=null)d.push(['Precio sugerido',money(e.price.aut)]);else if(r.amount!=null)d.push(['Monto, IVA incluido',money(r.amount)]);
   if(e.sale)d.push(['Venta',e.sale.folio],['Comprador',nom(e.buyer)]);
-  if(r.type==='DEPOSITO'&&e.pay?.file)d.push(['Comprobante',e.pay.file]);
+  if(r.type==='DEPOSITO'){d.push(['Concepto esperado',e.sale?.folio||''],['Cuenta destino (CLABE)',C().banco.clabe]);if(e.pay?.date)d.push(['Fecha del comprobante',fd(e.pay.date)]);if(e.pay?.file)d.push(['Váucher (adjunto)',e.pay.file])}
+  if(r.type==='SALIDA'){if(e.fac)d.push(['Factura (adjunta)',e.fac]);if(e.pay?.cuenta)d.push(['Depósito recibido en',e.pay.cuenta])}
   if(r.type==='VB')d.push(['Propuesta de Sistemas',reu?`Reutilizarlo en ${e.sal.area}`:'Destruirlo: no enciende']);
   if((r.type==='DONFACT'||r.type==='REVFIS')&&e.don?.org)d.push(['Donataria',e.don.org]);
   d.push(['Solicitado el',fd(r.created)]);if(r.dl)d.push(['Fecha límite',fd(r.dl)]);
   const acc={PRECIO:[{t:'Rechazar o cambiar',a:A,k:'no'},{t:`Autorizar ${money(e.price?.aut)}`,a:A+'&r=ap'}],
     VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
-    DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}]}[r.type];
-  const nota={FACTURA:'Para esta necesitas adjuntar la factura.',AGENDA:'Para esta necesitas elegir la fecha de entrega.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
+    DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}],
+    SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}]}[r.type];
+  const adj=r.type==='DEPOSITO'?[e.pay?.fileId]:r.type==='SALIDA'?[e.facId,e.pay?.fileId]:[];
+  const nota={FACTURA:'Para esta necesitas adjuntar la factura.',AGENDA:'Activo Fijo ya autorizó la salida. Elige la fecha y hora de entrega con el comprador.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
   return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
-    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'Si lo recibiste, solo eliges la cuenta y listo.':''):nota,acciones:acc||[{t:'Atender en CICLO',a:A}],ver:acc?A:''}}
+    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'El váucher viene adjunto. Si lo recibiste, solo eliges la cuenta y listo.':r.type==='SALIDA'?'La factura viene adjunta a este correo.':''):nota,acciones:acc||[{t:r.type==='AGENDA'?'Agendar entrega':'Atender en CICLO',a:A}],ver:acc?A:'',adjuntos:adj.filter(x=>x&&!/^loc/.test(x)),adjN:adj.filter(Boolean)}}
 function curReq(e){return S.reqs.find(r=>r.eq===e._i&&r.state==='Pendiente')}
 function closeReq(r,state){if(!r)return;r=S.reqs.find(x=>x.id===r.id)||r;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
 /* Correos: siempre quedan en la bandeja simulada; con Apps Script y un correo real, también se envían. */
@@ -289,7 +293,7 @@ function mailTo(to,subj,lines,btns,e,area,card){if(!to)return;const m={d:S.today
 const MAILQ=[];
 function mailFlush(){MAILQ.splice(0).forEach(m=>google.script.run.withSuccessHandler(r=>{m.st=r&&r.ok?'Enviado':'No enviado: '+(r&&r.msg||'');saveLocal();push()}).withFailureHandler(err=>{m.st='No enviado: '+(err&&err.message||err);saveLocal()}).enviarCorreo(m.to,m.subj,m.lines,m.btns,m.card||null))}
 const mail=(to,subj,body,e)=>mailTo(to,subj,String(body||'').split('\n'),[],e);
-function addFile(e,name){if(!e.sale)return;e.sale.files.push({d:S.today,name});log('POST','https://www.googleapis.com/upload/drive/v3/files','g',{carpeta:'CICLO / Ventas / '+e.sale.folio,archivo:name},'Guarda el documento en la carpeta de la venta en Drive.')}
+function addFile(e,name,id){if(!e.sale)return;e.sale.files.push({d:S.today,name,...(id?{id}:{})});log('POST','https://www.googleapis.com/upload/drive/v3/files','g',{carpeta:'CICLO / Ventas / '+e.sale.folio,archivo:name},'Guarda el documento en la carpeta de la venta en Drive.')}
 
 /* ---------- Tabulador y diagnóstico ---------- */
 const DEFDX={enciende:'si',rend:'ok',monitor:'ok',estetica:'A',puertos:'ok',perif:'si',disco:'borrado',comp:[],obs:''};
@@ -394,17 +398,56 @@ function genTI(){
   for(let k=0;k<14;k++)newAsset(['Laptop','Laptop','Laptop','Monitor','Diadema','Hub USB-C','Hub USB-C','Memoria USB'][k%8],{alta:addD(keep,-k*3)});
 }
 
+/* ---------- Archivos de la venta (comprobante y factura) ----------
+   Publicada: se guardan en Drive (carpeta "CICLO · Ventas/<folio>") y viajan adjuntos en el correo del área.
+   En este archivo: se quedan en el navegador. */
+const ARCH={};
+const MIMES={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',xml:'text/xml'};
+function readArch(file,cb){const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=MIMES[ext];if(!mime){toast('Sube un PDF, XML, PNG o JPG');return}
+  if(file.size>8*1024*1024){toast('El archivo pesa más de 8 MB');return}
+  const rd=new FileReader();rd.onload=()=>cb({name:file.name,mime,data:'data:'+mime+';base64,'+String(rd.result).split(',')[1]});rd.readAsDataURL(file)}
+function keepArch(id,f){ARCH[id]=f;if(!GAS)try{localStorage.setItem('ciclo-arch-'+id,JSON.stringify(f))}catch(x){}}
+function saveArch(e,f,cb){
+  if(GAS){toast('Subiendo '+f.name+'…');google.script.run.withSuccessHandler(r=>{if(r&&r.ok){keepArch(r.id,f);cb({id:r.id,name:f.name})}else toast('No se pudo guardar el archivo: '+(r&&r.msg||''))})
+    .withFailureHandler(err=>toast('No se pudo guardar el archivo: '+(err&&err.message||err))).guardarArchivo(e.sale?.folio||e.ID_ACTIVO,f.name,f.data);return}
+  const id='loc'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);keepArch(id,f);cb({id,name:f.name})}
+function getArch(id,cb){if(!id){cb(null);return}if(ARCH[id]){cb(ARCH[id]);return}
+  if(!GAS){let f=null;try{f=JSON.parse(localStorage.getItem('ciclo-arch-'+id)||'null')}catch(x){}if(f)ARCH[id]=f;cb(f);return}
+  google.script.run.withSuccessHandler(f=>{if(f)ARCH[id]=f;cb(f)}).withFailureHandler(()=>cb(null)).getArchivo(id)}
+const blobUrl=d=>{const [h,b]=d.split(',');const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:h.slice(5).split(';')[0]}))};
+/* Visor: <div data-arch="id">; se llena con archVer() después de pintar. */
+const archBox=(id,name,h=380)=>`<div class="arch" data-arch="${esc(id||'')}" data-h="${h}"><span class="note">${id?'Cargando '+esc(name||'archivo')+'…':'Sin archivo'}</span></div>`;
+function archVer(root){(root||document).querySelectorAll('[data-arch]').forEach(el=>{const id=el.dataset.arch;if(!id||el.dataset.ok)return;el.dataset.ok=1;
+  getArch(id,f=>{if(!f){el.innerHTML='<span class="note">No se encontró el archivo en este navegador. En la versión publicada queda en Drive.</span>';return}
+    const u=blobUrl(f.data),img=/^image\//.test(f.mime),xml=/xml/.test(f.mime);
+    el.innerHTML=(img?`<img src="${u}" alt="${esc(f.name)}">`:xml?`<pre>${esc(atob(f.data.split(',')[1]).slice(0,4000))}</pre>`:`<iframe src="${u}" title="${esc(f.name)}" style="height:${el.dataset.h}px"></iframe>`)+`<a class="btn sm" href="${u}" download="${esc(f.name)}" target="_blank" rel="noopener">Abrir o descargar ${esc(f.name)}</a>`})})}
+/* Ejemplos para el demo: un comprobante SPEI y una factura dibujados con los datos de la venta. */
+function ejemploPng(tipo,e){const c=document.createElement('canvas');c.width=900;c.height=tipo==='fac'?1100:1000;const g=c.getContext('2d'),b=C().banco,amt=e.pay?.amount||0;
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);const T=(t,x,y,sz,col,w)=>{g.fillStyle=col||'#16231C';g.font=(w||'400')+' '+sz+'px Arial';g.fillText(t,x,y)};
+  const row=(k,v,y)=>{T(k,60,y,22,'#5D6E65');T(v,420,y,24,'#16231C','700');g.fillStyle='#E6ECE9';g.fillRect(60,y+16,780,2)};
+  if(tipo==='fac'){g.fillStyle='#0B6B45';g.fillRect(0,0,900,110);T('FACTURA · CFDI 4.0',60,70,36,'#fff','700');T('EJEMPLO SIN VALIDEZ FISCAL',560,70,20,'#fff','700');
+    const iva=Math.round(amt/1.16*0.16*100)/100,sub=Math.round((amt-iva)*100)/100;
+    [['Emisor',b.titular||'Salud Digna, A.C.'],['RFC emisor','AAA010101AAA'],['Receptor','Público en general'],['RFC receptor','XAXX010101000'],['Folio',e.sale?.folio||''],['Fecha',fd(S.today)],['Concepto',eqName(e).slice(0,30)],['Serie del equipo',e.NUM_SERIE||e.ID_ACTIVO],['Subtotal',money2(sub)],['IVA 16 %',money2(iva)],['Total',money2(amt)],['Uso CFDI','S01 · Sin efectos fiscales'],['Método de pago','PUE · Transferencia']].forEach(([k,v],i)=>row(k,String(v),180+i*62))}
+  else{g.fillStyle='#2B5FB3';g.fillRect(0,0,900,110);T('Comprobante de transferencia SPEI',60,70,34,'#fff','700');
+    T('Banco Demo · EJEMPLO',60,160,22,'#5D6E65');T(money2(amt),60,240,64,'#16231C','700');T('Transferencia enviada',60,290,24,'#1F8A4C','700');
+    [['Fecha y hora',fd(S.today)+' · 10:24'],['Ordenante',nom(e.buyer||'Comprador')],['Banco destino',b.banco],['Beneficiario',b.titular],['CLABE destino',b.clabe],['Concepto',e.sale?.folio||''],['Clave de rastreo','DEMO'+String(Date.now()).slice(-10)]].forEach(([k,v],i)=>row(k,String(v),370+i*66));
+    T('Ejemplo para la demostración de CICLO. No es un comprobante real.',60,900,20,'#C0392B','700')}
+  return {name:tipo==='fac'?'factura_'+(e.sale?.folio||'')+'.png':'comprobante_'+(e.sale?.folio||'')+'.png',mime:'image/png',data:c.toDataURL('image/png')}}
+
 /* ---------- Flujo de venta ---------- */
 function release(e,why){S.reqs.filter(r=>r.eq===e._i&&r.state==='Pendiente').forEach(r=>closeReq(r,'Cancelada'));const em=e.sale?.email;
   H(e,why+' · el equipo regresa al Bazar','COM','rem');mailTo(em,`[CICLO] Se liberó tu apartado de ${eqName(e)}`,[`${why}.`,'El equipo regresó al Bazar.'],[],e);e.p='PUBLICADO';e.buyer=null;e.buyerId=null;e.pay=null;e.sale=null}
 function startSale(e,u,amount){e.buyer=u.nombre;e.buyerId=u.id;const dl=addBiz(S.today,C().plazo.pago);e.pay={amount,dl};
   e.sale={folio:'VTA-'+S.today.slice(0,4)+'-'+String(++S.seq).padStart(5,'0'),start:S.today,files:[],fiscal:{tipo:'publico'},emp:u.emp||'',email:u.email,clinica:u.clinica,ciudad:u.ciudad,acepta:S.today};
   e.p='PAGO';H(e,`${u.nombre} apartó el equipo y aceptó el formato SGC-N4-60 · factura a público en general`,'COM');addFile(e,'Formato SGC-N4-60 aceptado.pdf');const b=C().banco;
-  mailTo(u.email,`[CICLO] Apartaste ${eqName(e)} · ${e.sale.folio}`,[`Hola, ${nom(u.nombre)}. El equipo quedó apartado a tu nombre.`,`Transfiere ${money(amount)} (IVA incluido) a ${b.banco}, titular ${b.titular}, CLABE ${b.clabe}, concepto ${e.sale.folio}.`,`Sube tu comprobante a más tardar el ${fd(dl)}; si no, el equipo regresa al Bazar.`],[{t:'Subir comprobante',a:'compras=1'}],e,'COM')}
-function uploadVoucher(e,file){e.pay.file=file;e.pay.date=S.today;addFile(e,file);e.p='DEPOSITO';H(e,`Comprobante de transferencia cargado (${file})`,'COM');newReq('DEPOSITO',e,{amount:e.pay.amount})}
+  const dlx=`${fd(dl)}`;mailTo(u.email,`[CICLO] Apartaste ${eqName(e)} · deposita a más tardar el ${dlx}`,[`Hola, ${nom(u.nombre)}. El equipo quedó apartado a tu nombre.`,`Tienes 1 día hábil, hasta el ${dlx}, para depositar ${money(amount)} (IVA incluido) a ${b.banco}, titular ${b.titular}, CLABE ${b.clabe}, con el concepto ${e.sale.folio}.`,'Si no depositas a tiempo, el equipo se vuelve a publicar en el Bazar.','Cuando deposites, adjunta tu comprobante en CICLO.'],[{t:'Adjuntar mi comprobante',a:'compras=1'}],e,'COM',
+    {titulo:'Tu equipo quedó apartado',hola:`Hola, ${nom(u.nombre)}. Tienes 1 día hábil para depositar; si no, el equipo se vuelve a publicar en el Bazar. Después adjunta tu comprobante.`,datos:[['Equipo',eqName(e)],['Monto, IVA incluido',money(amount)],['Banco',b.banco],['Titular',b.titular],['CLABE',b.clabe],['Concepto',e.sale.folio],['Fecha límite',dlx]],estado:'Esperando tu depósito',caja:'Cuando deposites',acciones:[{t:'Adjuntar mi comprobante',a:'compras=1'}]})}
+function uploadVoucher(e,file,id){e.pay.file=file;e.pay.fileId=id||null;e.pay.date=S.today;addFile(e,file,id);e.p='DEPOSITO';H(e,`Comprobante de transferencia cargado (${file})`,'COM');newReq('DEPOSITO',e,{amount:e.pay.amount})}
 function schedule(e,dia,hora,re){const r=S.reqs.find(x=>x.eq===e._i&&x.type==='AGENDA'&&x.state==='Pendiente');if(r)closeReq(r);e.cita={d:dia,h:hora};e.p='ENTREGA';
   H(e,`${re?'Entrega reprogramada':'Entrega agendada'} para el ${fd(dia)} a las ${hora} en ${e.CLINICA}`,'SIS');
-  mailTo(e.sale?.email,`[CICLO] ${re?'Nueva cita':'Cita'} para recoger tu equipo · ${e.sale?.folio||''}`,[`Tu equipo ${eqName(e)} está listo.`,`${re?'Nueva cita':'Cita'}: ${fd(dia)} a las ${hora} en ${tCase(e.CLINICA)}. Lleva tu gafete o una identificación.`],[{t:'Ver mi compra',a:'compras=1'}],e,'COM')}
+  const g=engOf(e),ing=g?tCase(g.nombre):'el ingeniero de Sistemas';
+  mailTo(e.sale?.email,`[CICLO] ${re?'Nueva fecha: ':''}Ya puedes recoger tu equipo · ${fd(dia)} ${hora}`,[`Ya puedes pasar a recoger tu ${eqName(e)} el ${fd(dia)} a las ${hora} con ${ing} en ${tCase(e.CLINICA)}.`,'Lleva tu gafete o una identificación.','¡Gracias por tu compra!'],[{t:'Ver mi compra',a:'compras=1'}],e,'COM',
+    {titulo:re?'Cambió tu fecha de entrega':'Ya puedes recoger tu equipo',hola:`Hola, ${nom(e.buyer)}. Ya puedes pasar a recoger tu equipo. Lleva tu gafete o una identificación. ¡Gracias por tu compra!`,datos:[['Equipo',eqName(e)],['Fecha',fd(dia)],['Hora',hora],['Con',ing],['Dónde',tCase(e.CLINICA)],['Venta',e.sale?.folio||'']],estado:'Listo para entregar',acciones:[]})}
 function startAuction(e,min,dias){e.p='SUBASTA';e.auc={min:r50(min),end:addD(S.today,dias??C().plazo.subasta),bids:[]};H(e,`Activo Fijo inició subasta desde ${money(e.auc.min)} · cierra el ${fd(e.auc.end)}`,'AF');
   log('PUT','/products/'+e.ID_ACTIVO,'pub',{status:'SUBASTA',min:e.auc.min,cierre:e.auc.end},'Publica la subasta en el Bazar de la ciudad.');notify('Colaboradores de '+e.MUNICIPIO,`Subasta en el Bazar de Activos: ${eqName(e)} desde ${money(e.auc.min)}`)}
 
@@ -623,13 +666,13 @@ function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push(
     const byC={};my.filter(prevAlert).forEach(e=>(byC[e.CLINICA]??=[]).push(e));
     add('Alerta preventiva · equipos por sustituir',Object.values(byC).flat().sort((a,b)=>due(a)<due(b)?-1:1).slice(0,12).map(e=>({e,what:`${faseDe(e)?'Fase '+faseDe(e).k+' del plan · ':''}${almacen(e)?'Almacenado · ':''}${baseSt(e)==='VENCIDO'?`Su procesador cumplió 5 años (${fd(due(e))}). ¿Ya llegó el equipo nuevo?`:`Su procesador cumple 5 años el ${fd(due(e))}. Cuando llegue el equipo nuevo, confírmalo aquí`}`,days:0,late:false,btn:'Ya llegó el reemplazo',act:{arr:e._i}})),true);
     add('Falta diagnóstico',my.filter(e=>e.p==='CONFIRMADO').map(e=>{const t=sisTask(e);return{e,what:e.dxQ?`Activo Fijo pregunta: ${e.dxQ}`:'Revisa el equipo y llena el diagnóstico',days:t.days,late:!t.ok,meta:K.sla.SIS,btn:'Diagnosticar',act:{dx:e._i}}}));
-    add('Entregas por agendar',my.filter(e=>e.p==='AGENDA').map(e=>{const q=curReq(e);return{e,what:`Pagado y facturado. Propón fecha y hora a ${String(e.buyer||'').split(' · ')[0]}`,days:q?reqDays(q):0,late:q?!slaOk(q):false,meta:K.sla.SIS,btn:'Agendar',act:{eng:e.CLINICA}}}));
+    add('Entregas por agendar',my.filter(e=>e.p==='AGENDA').map(e=>{const q=curReq(e);return{e,what:`Pagado, facturado y con salida autorizada por Activo Fijo. Agenda la entrega con ${String(e.buyer||'').split(' · ')[0]}`,days:q?reqDays(q):0,late:q?!slaOk(q):false,meta:K.sla.SIS,btn:'Agendar',act:{eng:e.CLINICA}}}));
     add('Entregas agendadas',my.filter(e=>e.p==='ENTREGA').map(e=>({e,what:`Cita el ${fd(e.cita?.d)} a las ${e.cita?.h||''} con ${String(e.buyer||'').split(' · ')[0]}`,days:e.cita?Math.max(0,diff(e.cita.d,S.today)):0,late:!!e.cita&&e.cita.d<S.today,btn:'Registrar entrega',act:{del:e._i}})));
     add('Donaciones por entregar',my.filter(e=>e.p==='DONACION').map(e=>({e,what:`Entregar a ${e.don?.org||'la donataria'} el ${fd(e.don?.d)}`,days:0,late:!!e.don?.d&&e.don.d<S.today,btn:'Entregar',act:{don:e._i}})));
     add('Reasignaciones por hacer',my.filter(e=>e.p==='REUSO').map(e=>({e,what:`Aprobado. Mueve el equipo a ${e.sal?.area||'su nueva área'} y registra quién lo recibe`,days:0,late:false,btn:'Registrar reasignación',act:{reu:e._i}})));
     add('Destrucciones por recoger',my.filter(e=>e.p==='DESTRUCCION').map(e=>({e,what:'Aprobado para destrucción. Pide la recolección al proveedor',days:e.destD?Math.max(0,diff(e.destD,S.today)):0,late:!!e.destD&&diff(e.destD,S.today)>30,meta:30,btn:'Pedir recolección',act:{rec:e._i}})));
     add('Certificados por subir',my.filter(e=>e.p==='RECOLECCION').map(e=>({e,what:'Ya se recolectó. Sube el certificado de destrucción para cerrar',days:0,late:false,btn:'Subir certificado',act:{cert:e._i}})))}
-  if(r==='af'){rq('VB','Salidas por aprobar','Revisar','req',e=>e.sal?.tipo==='REUSO'?`Sistemas propone reutilizarlo en ${e.sal.area}`:'Sistemas propone destruirlo: no enciende');rq('PRECIO','Precios por definir','Definir precio','req','Revisa el diagnóstico y define el precio');rq('DECISION','Equipos sin venta','Decidir','req',e=>`Lleva ${e.pub?diff(e.pub,S.today):15} días publicado sin venta. Decide qué sigue`);rq('DONFACT','Donaciones por documentar','Subir documentos','req',e=>`Sube la factura de ${e.don?.org||'la donataria'} y el acta de recepción`);}
+  if(r==='af'){rq('SALIDA','Salidas de equipo vendido por autorizar','Revisar factura','req',e=>`Facturación ya emitió la factura de ${e.sale?.folio||'la venta'}. Revísala y autoriza la salida`);rq('VB','Salidas por aprobar','Revisar','req',e=>e.sal?.tipo==='REUSO'?`Sistemas propone reutilizarlo en ${e.sal.area}`:'Sistemas propone destruirlo: no enciende');rq('PRECIO','Precios por definir','Definir precio','req','Revisa el diagnóstico y define el precio');rq('DECISION','Equipos sin venta','Decidir','req',e=>`Lleva ${e.pub?diff(e.pub,S.today):15} días publicado sin venta. Decide qué sigue`);rq('DONFACT','Donaciones por documentar','Subir documentos','req',e=>`Sube la factura de ${e.don?.org||'la donataria'} y el acta de recepción`);}
   if(r==='ingr')rq('DEPOSITO','Depósitos por validar','Validar depósito','req',e=>`Revisa el váucher de ${String(e.buyer||'').split(' · ')[0]} y confirma el depósito`);
   if(r==='fac')rq('FACTURA','Ventas por facturar','Adjuntar factura',{v:'facturacion'},e=>`Emite la factura de ${e.sale?.folio||'la venta'} y adjúntala`);
   if(r==='fis')rq('REVFIS','Donaciones por revisar','Revisar',{v:'fiscal'},e=>`Revisa la factura de ${e.don?.org||'la donataria'}`);
@@ -783,7 +826,7 @@ VIEWS.panel=()=>{
     ${M.surv.slice(-2).map(e=>`<p class="note" style="margin:6px 0 0">“${esc(e.survey.c)}” · ${esc((e.buyer||'').split(' · ')[0])}</p>`).join('')}</div>
   </div>
   <div class="grid g2">
-   <div class="card"><h2>Inventario por etapa</h2>${hbars(['VENCIDO','ALERTA','CONFIRMADO','PRECIO','PUBLICADO','SUBASTA','PAGO','DEPOSITO','FACTURA','AGENDA','ENTREGA','ENTREGADO','DESTRUCCION','DESTRUIDO'].map(s=>({l:ST[s][0],v:[by(s)]})).concat([{l:'Donación (en proceso y donados)',v:[it.filter(e=>DON.includes(e.p)).length]}]),{lw:190,vw:40,c:['var(--sd)']})}</div>
+   <div class="card"><h2>Inventario por etapa</h2>${hbars(['VENCIDO','ALERTA','CONFIRMADO','PRECIO','PUBLICADO','SUBASTA','PAGO','DEPOSITO','FACTURA','SALIDA','AGENDA','ENTREGA','ENTREGADO','DESTRUCCION','DESTRUIDO'].map(s=>({l:ST[s][0],v:[by(s)]})).concat([{l:'Donación (en proceso y donados)',v:[it.filter(e=>DON.includes(e.p)).length]}]),{lw:190,vw:40,c:['var(--sd)']})}</div>
    <div class="card"><div class="row"><h2>Pendientes por área</h2><span class="sp"></span>${ROLE_V[curRole()]&&!ROLE_V[curRole()].includes('seguimiento')?'':'<button class="btn sm" data-go="seguimiento">Ver seguimiento</button>'}</div>
    <div class="tbl" style="margin-top:10px"><table><tr><th>Área</th><th class="n">Pendientes</th><th class="n">Días prom.</th><th class="n">Recordat.</th><th class="n">Escalados</th></tr>
    ${pend.map(p=>`<tr><td>${AREAS[p.a]}<div class="note">${['SIS','FAC','FIS'].includes(p.a)?'aviso por correo':'aviso por correo'}</div></td><td class="n">${p.n}</td><td class="n">${p.avg.toFixed(1)}</td><td class="n">${p.rem}</td><td class="n">${p.esc?`<span class="pill p-bad">${p.esc}</span>`:'0'}</td></tr>`).join('')}</table></div></div>
@@ -951,7 +994,7 @@ function openDelivery(i,st){const e=S.items[i];st=st||{acc:[...(e.dx?.acc||ACC_O
  $('#c1').onchange=ev=>st.c1=ev.target.checked;$('#c2').onchange=ev=>st.c2=ev.target.checked;$$('input[name=dacc]').forEach(x=>x.onchange=()=>st.acc=$$('input[name=dacc]:checked').map(y=>y.value));
  $('#f-foto').onchange=ev=>ev.target.files[0]&&readFoto(ev.target.files[0],u=>{st.foto=u;openDelivery(i,st)});$$('.fm [data-fotoej]').forEach(a=>a.onclick=ev=>{ev.preventDefault();st.foto=FOTO_EJ;openDelivery(i,st)});
  $('#okDel').onclick=()=>{if(!st.c1){toast('Falta verificar el gafete o identificación');return}if(!st.c2){toast('Falta la conformidad de quien recibe');return}if(!st.foto){toast('Falta la foto de la entrega');return}
-  e.ent={acc:st.acc,foto:st.foto,d:S.today};e.p='ENTREGADO';H(e,`Equipo entregado a ${nom(e.buyer)}${st.acc.length?' con '+st.acc.join(', ').toLowerCase():''} · expediente cerrado`,'SIS');addFile(e,'Acta de entrega firmada.pdf');mailTo(e.sale?.email,`[CICLO] Entrega registrada · ${e.sale?.folio||''}`,[`Registramos la entrega de tu ${eqName(e)}. ¡Gracias por tu compra!`,'Cuéntanos cómo te fue: son 3 preguntas.'],[{t:'Contestar encuesta',a:'compras=1'}],e,'COM');closeDrawer();save();render();toast('Entrega registrada. Venta cerrada')}}
+  e.ent={acc:st.acc,foto:st.foto,d:S.today};e.p='ENTREGADO';H(e,`Equipo entregado a ${nom(e.buyer)}${st.acc.length?' con '+st.acc.join(', ').toLowerCase():''} · expediente cerrado`,'SIS');addFile(e,'Acta de entrega firmada.pdf');closeDrawer();save();render();toast('Entrega registrada. Venta cerrada')}}
 
 function closeDrawer(){$('#drawer').innerHTML='';VIEWING=null}
 function bindClose(){$$('[data-close]').forEach(b=>b.onclick=closeDrawer);const d=document.querySelector('.drawer');d&&(d.onclick=ev=>{if(ev.target===d)closeDrawer()})}
@@ -1034,7 +1077,7 @@ function bindDx(){if(!$('#dxf'))return;const e=S.items[S.dxId],d=S.dxDraft;
   $('#dxsend')&&($('#dxsend').onclick=()=>{const m=dxMissing(e,d);if(m){toast(m);return}sendDx(e,d)})}
 
 /* ---------- Formularios de las áreas: un pendiente, una decisión ---------- */
-function openReq(id){const r=S.reqs.find(x=>x.id===id);if(!r||r.state!=='Pendiente')return;const e=S.items[r.eq];({PRECIO:fPrecio,DECISION:fDecision,VB:fVB,DEPOSITO:fDeposito,DONFACT:fDonFact})[r.type]?.(r,e)}
+function openReq(id){const r=S.reqs.find(x=>x.id===id);if(!r||r.state!=='Pendiente')return;const e=S.items[r.eq];({PRECIO:fPrecio,DECISION:fDecision,VB:fVB,DEPOSITO:fDeposito,DONFACT:fDonFact,SALIDA:fSalida})[r.type]?.(r,e)}
 const segF=(name,cur,opts)=>`<div class="seg">${opts.map(([v,l,dis])=>`<label class="${dis?'dis':''}"><input type="radio" name="${name}" value="${v}" ${cur===v?'checked':''} ${dis?'disabled':''}>${l}</label>`).join('')}</div>`;
 const donFld=st=>`<div class="fld"><label for="f-org">${ob('Donataria autorizada')}</label><select id="f-org">${C().donatarias.map(o=>`<option ${st.org===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
   <div class="fld"><label for="f-fecha">${ob('Fecha de entrega')}</label><input type="date" id="f-fecha" value="${st.fecha}" min="${S.today}"></div>`;
@@ -1106,12 +1149,13 @@ function vbOk(r,e){const reu=e.sal?.tipo==='REUSO';closeReq(r,'Aprobada');if(reu
 /* 8. Validar depósito (Ingresos) */
 function fDeposito(r,e,st){st=st||{res:'ok',cuenta:'',motd:''};
   fDrawer('Validar depósito',`<div class="dxr"><div><span class="note">Folio de venta</span><b>${esc(e.sale?.folio||'')}</b></div><div><span class="note">Comprador</span><b>${esc(nom(e.buyer))}</b></div><div><span class="note">Monto esperado, IVA incluido</span><b>${money(e.pay?.amount)}</b></div>
-    <div><span class="note">Referencia</span><b>${esc(e.sale?.folio||'')}</b></div><div><span class="note">Fecha del depósito</span><b>${fd(e.pay?.date)}</b></div><div><span class="note">Váucher</span><b>${esc(e.pay?.file||'')}</b></div></div>
+    <div><span class="note">Concepto esperado</span><b>${esc(e.sale?.folio||'')}</b></div><div><span class="note">Cuenta destino (CLABE)</span><b>${esc(C().banco.clabe)}</b></div><div><span class="note">Fecha del comprobante</span><b>${fd(e.pay?.date)}</b></div></div>
+   <h3>Váucher que subió el comprador</h3>${archBox(e.pay?.fileId,e.pay?.file)}<p class="note">Revisa que el monto, el concepto y la cuenta coincidan con lo de arriba.</p>
    <div class="fld"><span class="lb">${ob('Resultado')}</span>${segF('res',st.res,[['ok','Depósito recibido'],['no','No se encuentra']])}</div>
    ${st.res==='ok'?`<div class="fld"><label for="f-cta">${ob('Cuenta donde se recibió')}</label><select id="f-cta" data-k="cuenta"><option value="">Elige la cuenta</option>${CUENTAS.map(c=>`<option ${st.cuenta===c?'selected':''}>${c}</option>`).join('')}</select></div>`
      :`<div class="fld"><label for="f-md">${ob('Motivo')}</label><select id="f-md" data-k="motd"><option value="">Elige el motivo</option>${MOT_DEP.map(c=>`<option ${st.motd===c?'selected':''}>${c}</option>`).join('')}</select><span class="note">El comprador recibe el aviso y tiene ${C().plazo.reintento} día${C().plazo.reintento===1?'':'s'} hábil${C().plazo.reintento===1?'':'es'} para corregir.</span></div>`}
    <div class="row fm-nav"><span class="sp"></span><button class="btn p" id="f-ok">${st.res==='ok'?'Confirmar depósito':'Avisar al comprador'}</button></div>`);
-  bindF(st,()=>fDeposito(r,e,st));
+  bindF(st,()=>fDeposito(r,e,st));archVer($('#drawer'));
   $('#f-ok').onclick=()=>{if(st.res==='ok'){if(!st.cuenta){toast('Elige la cuenta donde se recibió');return}e.pay.cuenta=st.cuenta;closeDrawer();resolve(r.id,'ap');H(e,`Depósito recibido en ${st.cuenta}`,'ING')}
     else{if(!st.motd){toast('Elige el motivo');return}e.pay.motRej=st.motd;closeDrawer();resolve(r.id,'rej');H(e,`Motivo de Ingresos: ${st.motd}`,'ING')}save();render()}}
 /* 11. Cierre de donación: factura de la donataria y acta de recepción */
@@ -1319,7 +1363,7 @@ function formatoDoc(e,amount,u){const s=e.sale||{};u=u||accById(e.buyerId)||{};c
 
 /* ---------- Mis compras ---------- */
 /* Dónde va la compra y quién la tiene, para que el comprador vea si está detenida. */
-function enCurso(x){const W={PAGO:['Tú','transferir y subir tu comprobante',C().plazo.pago],DEPOSITO:['Ingresos','validar tu transferencia',C().sla.ING],FACTURA:['Facturación','emitir tu factura',C().sla.FAC],AGENDA:['Sistemas','agendar tu entrega',C().sla.SIS],ENTREGA:['Tú','recoger tu equipo en la clínica',0]}[x.p];if(!W)return'';
+function enCurso(x){const W={PAGO:['Tú','transferir y subir tu comprobante',C().plazo.pago],DEPOSITO:['Ingresos','validar tu transferencia',C().sla.ING],FACTURA:['Facturación','emitir la factura',C().sla.FAC],SALIDA:['Activo Fijo','autorizar la salida del equipo',C().sla.AF||2],AGENDA:['Sistemas','agendar tu entrega',C().sla.SIS],ENTREGA:['Tú','recoger tu equipo en la clínica',0]}[x.p];if(!W)return'';
   const r=curReq(x),d0=r?.created||[...x.hist].reverse()[0]?.d||S.today,dd=bizDiff(d0,S.today),tarde=W[2]&&dd>W[2];
   return `<div class="enc ${tarde?'late':''}"><span>Ahora lo tiene: <b>${W[0]}</b> · ${W[1]}</span><span class="pill ${tarde?'p-bad':'p-ok'}">${dd} día${dd===1?'':'s'} hábil${dd===1?'':'es'}${W[2]?` · meta ${W[2]}`:''}${tarde?' · va tarde':''}</span></div>`}
 const surveyForm=x=>`<form class="card" data-sv="${x._i}" style="margin-top:8px;background:var(--surface2)"><b>¿Cómo fue tu experiencia?</b><div class="form" style="margin-top:8px">${['Proceso de compra','Tiempo de entrega','Estado del equipo'].map((l,k)=>`<div class="fld"><span class="lb">${l}</span><div class="seg">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="q${k}" value="${n}" ${n===5?'checked':''}>${n}</label>`).join('')}</div></div>`).join('')}<div class="fld"><label for="svc${x._i}">Comentario</label><input type="text" id="svc${x._i}" name="c" placeholder="Opcional"></div></div><button class="btn p" style="margin-top:8px">Enviar encuesta</button></form>`;
@@ -1331,13 +1375,13 @@ VIEWS.compras=()=>{const u=curUser();if(!u)return cuentaForm();const b=C().banco
    ${x.p==='PAGO'?`<div class="banner" style="margin-top:8px"><div style="flex:1 1 260px">${x.pay.rej?'<b style="color:var(--bad)">Ingresos no encontró tu transferencia.</b> Revisa el comprobante y vuelve a subirlo.<br>':''}<b>Transfiere ${money(x.pay.amount)}</b> · ${esc(b.banco)} · titular ${esc(b.titular)} · CLABE <span class="mono">${esc(b.clabe)}</span> · concepto <span class="mono">${esc(x.sale.folio)}</span><br><span class="note">Sube tu comprobante a más tardar el ${fd(x.pay.dl)}; si no, el equipo regresa al Bazar.</span></div><label class="btn sm h">Subir comprobante<input type="file" data-up="${x._i}" hidden accept="image/png,image/jpeg,.pdf"></label></div>
      <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" data-upej="${x._i}">Usar comprobante de ejemplo</button><button class="btn sm" data-cancel="${x._i}">Cancelar mi compra</button></div>`:''}
    ${enCurso(x)}
-   ${x.p==='DEPOSITO'?'<p class="note">Ingresos está validando tu transferencia.</p>':''}${x.p==='FACTURA'?'<p class="note">Pago confirmado. Facturación prepara tu factura a público en general.</p>':''}${x.p==='AGENDA'?`<p class="note">Tu factura está lista (${esc(x.fac||'')}). Sistemas te avisará la fecha de entrega.</p>`:''}
+   ${x.p==='DEPOSITO'?'<p class="note">Ingresos está validando tu transferencia.</p>':''}${['FACTURA','SALIDA'].includes(x.p)?'<p class="note">Pago recibido. Te avisaremos por correo la fecha de entrega con el ingeniero de tu clínica.</p>':''}${x.p==='AGENDA'?`<p class="note">Tu factura está lista (${esc(x.fac||'')}). Sistemas te avisará la fecha de entrega.</p>`:''}
    ${x.p==='ENTREGA'?`<p class="note"><b>Tu equipo está listo.</b> Cita: ${fd(x.cita.d)} a las ${esc(x.cita.h)} en ${esc(tCase(x.CLINICA))}. Lleva tu gafete o una identificación.</p>`:''}
    ${x.p==='ENTREGADO'&&!x.survey?surveyForm(x):''}${x.survey?`<p class="note">Tu calificación: ${(sum(x.survey.q)/3).toFixed(1)} / 5. ¡Gracias!</p>`:''}</div>`).join('')||`<div class="card"><p style="margin:0">Aún no tienes compras. <a href="#" data-v="bazar">Ver el Bazar</a></p></div>`}`};
-after.compras=()=>{bindCuenta();const up=(x,name)=>{uploadVoucher(x,name);save();render();toast('Comprobante enviado. Ingresos lo validará')};
+after.compras=()=>{bindCuenta();const up=(x,f)=>saveArch(x,f,r=>{uploadVoucher(x,r.name,r.id);save();render();toast('Comprobante enviado. Ingresos lo validará')});
   $$('[data-cancel]').forEach(b=>b.onclick=()=>{const x=S.items[+b.dataset.cancel];confirmBox(`Vas a cancelar tu compra de <b>${esc(eqName(x))}</b>. El equipo queda disponible para otra persona.`,'Cancelar mi compra',()=>{release(x,'El comprador canceló su compra');save();render();toast('Compra cancelada')})});
-  $$('[data-up]').forEach(inp=>inp.onchange=()=>{if(inp.files[0])up(S.items[+inp.dataset.up],inp.files[0].name)});
-  $$('[data-upej]').forEach(b=>b.onclick=()=>up(S.items[+b.dataset.upej],'comprobante_transferencia.pdf'));
+  $$('[data-up]').forEach(inp=>inp.onchange=()=>{if(inp.files[0])readArch(inp.files[0],f=>up(S.items[+inp.dataset.up],f))});
+  $$('[data-upej]').forEach(b=>b.onclick=()=>{const x=S.items[+b.dataset.upej];up(x,ejemploPng('vou',x))});
   $$('[data-sv]').forEach(f=>f.onsubmit=ev=>{ev.preventDefault();const x=S.items[+f.dataset.sv];x.survey={d:S.today,q:[0,1,2].map(k=>+f['q'+k].value),c:f.c.value.trim()};save();render();toast('Gracias por tu respuesta')})};
 
 /* ---------- Cuenta ---------- */
@@ -1385,13 +1429,22 @@ after.cuentas=()=>$$('[data-cok]').forEach(b=>b.onclick=()=>{const u=accById(b.d
 /* ================= FACTURACIÓN ================= */
 VIEWS.facturacion=()=>{
   const pend=S.reqs.filter(r=>r.type==='FACTURA'&&r.state==='Pendiente'),done=S.items.filter(e=>e.fac&&e.sale).sort((a,b)=>(b.sale.files.find(f=>f.name===b.fac)?.d||'')>(a.sale.files.find(f=>f.name===a.fac)?.d||'')?1:-1).slice(0,25);
-  return `<div><h1>Facturación</h1><p class="sub">Cada venta confirmada por Ingresos llega por correo a <span class="mono">${MAIL_FAC}</span> con los datos del equipo y a quién se factura. Aquí se adjunta el CFDI; al hacerlo, el comprador y Sistemas reciben el aviso por correo para agendar la entrega.</p></div>
+  return `<div><h1>Facturación</h1><p class="sub">Cada venta confirmada por Ingresos llega por correo con los datos del equipo y a quién se factura. Aquí se adjunta el CFDI; al hacerlo, se envía a Activo Fijo para que autorice la salida del equipo y queda guardado en el expediente de la venta.</p></div>
   <div class="card"><h2>Por facturar <span class="cnt">${pend.length}</span></h2><div class="tbl" style="margin-top:10px"><table><tr><th>Venta</th><th>Equipo</th><th>Facturar a</th><th class="n">Monto</th><th class="n">Días</th><th>CFDI</th></tr>
-   ${pend.map(r=>{const e=S.items[r.eq],f=e.sale.fiscal||{};return `<tr><td class="mono">${e.sale.folio}<div class="note">${r.id}</div></td><td>${eqLine(e)}<div class="note">Serie ${esc(e.NUM_SERIE)}</div></td><td>${f.tipo==='factura'?(f.csf?`<b>${esc(e.buyer.split(' · ')[0])}</b><div class="note">Constancia adjunta: ${esc(f.csf)}</div>`:`<b>${esc(f.nombre)}</b><div class="note mono">${esc(f.rfc)} · CP ${esc(f.cp)}</div><div class="note">${esc(f.regimen)} · ${esc(f.uso)}</div>`):'<b>Público en general</b><div class="note">'+esc(e.buyer)+'</div>'}</td><td class="n">${money(e.pay.amount)}</td><td class="n">${reqDays(r)}<div style="margin-top:4px">${slaPill(r)}</div></td><td><label class="btn sm p">Adjuntar CFDI<input type="file" data-cfdi="${r.id}" hidden accept=".pdf,.xml"></label></td></tr>`}).join('')||'<tr><td colspan="6" class="note">Nada por facturar.</td></tr>'}</table></div></div>
+   ${pend.map(r=>{const e=S.items[r.eq],f=e.sale.fiscal||{};return `<tr><td class="mono">${e.sale.folio}<div class="note">${r.id}</div></td><td>${eqLine(e)}<div class="note">Serie ${esc(e.NUM_SERIE)}</div></td><td>${f.tipo==='factura'?(f.csf?`<b>${esc(e.buyer.split(' · ')[0])}</b><div class="note">Constancia adjunta: ${esc(f.csf)}</div>`:`<b>${esc(f.nombre)}</b><div class="note mono">${esc(f.rfc)} · CP ${esc(f.cp)}</div><div class="note">${esc(f.regimen)} · ${esc(f.uso)}</div>`):'<b>Público en general</b><div class="note">'+esc(e.buyer)+'</div>'}</td><td class="n">${money(e.pay.amount)}</td><td class="n">${reqDays(r)}<div style="margin-top:4px">${slaPill(r)}</div></td><td><label class="btn sm p">Adjuntar CFDI<input type="file" data-cfdi="${r.id}" hidden accept=".pdf,.xml,.png,.jpg,.jpeg"></label><button class="btn sm" data-cfdiej="${r.id}" style="margin-top:4px">Usar factura de ejemplo</button></td></tr>`}).join('')||'<tr><td colspan="6" class="note">Nada por facturar.</td></tr>'}</table></div></div>
   <div class="card"><h2>Facturadas recientemente</h2><div class="tbl" style="margin-top:10px"><table><tr><th>Venta</th><th>Equipo</th><th>Comprador</th><th>CFDI</th><th>Estatus</th></tr>${done.map(e=>`<tr data-eq="${e._i}" style="cursor:pointer"><td class="mono">${e.sale.folio}</td><td>${eqLine(e)}</td><td>${esc(e.buyer)}</td><td class="mono note">${esc(e.fac)}</td><td>${pill(e.p)}</td></tr>`).join('')}</table></div></div>`};
-after.facturacion=()=>$$('[data-cfdi]').forEach(inp=>inp.onchange=()=>{if(!inp.files[0])return;attachCFDI(inp.dataset.cfdi,inp.files[0].name);save();render();toast('CFDI adjunto · aviso al comprador y correo a Sistemas')});
-function attachCFDI(id,file){const r=S.reqs.find(x=>x.id===id);const e=S.items[r.eq];closeReq(r);e.fac=file;addFile(e,file);H(e,`Facturación adjuntó el CFDI (${file})`,'FAC');
-  mailTo(e.sale?.email,`[CICLO] Tu factura está lista · ${e.sale.folio}`,[`Adjuntamos tu factura a público en general (${file}).`,'Sistemas te avisará la fecha y hora de entrega.'],[{t:'Ver mi compra',a:'compras=1'}],e,'COM');e.p='AGENDA';newReq('AGENDA',e)}
+after.facturacion=()=>{const go=(id,f)=>{const r=S.reqs.find(x=>x.id===id);if(!r)return;saveArch(S.items[r.eq],f,a=>{attachCFDI(id,a.name,a.id);save();render();toast('Factura enviada a Activo Fijo para autorizar la salida')})};
+  $$('[data-cfdi]').forEach(inp=>inp.onchange=()=>{if(inp.files[0])readArch(inp.files[0],f=>go(inp.dataset.cfdi,f))});
+  $$('[data-cfdiej]').forEach(b=>b.onclick=()=>{const r=S.reqs.find(x=>x.id===b.dataset.cfdiej);if(r)go(r.id,ejemploPng('fac',S.items[r.eq]))})};
+function attachCFDI(id,file,fid){const r=S.reqs.find(x=>x.id===id);const e=S.items[r.eq];closeReq(r);e.fac=file;e.facId=fid||null;addFile(e,file,fid);H(e,`Facturación adjuntó el CFDI (${file}) y lo envió a Activo Fijo`,'FAC');
+  e.p='SALIDA';newReq('SALIDA',e)}
+/* Activo Fijo revisa la factura y autoriza la salida; entonces se avisa al ingeniero para que agende la entrega. */
+function salidaOk(r,e){closeReq(r,'Aprobada');H(e,'Activo Fijo revisó la factura y autorizó la salida del equipo','AF');e.p='AGENDA';newReq('AGENDA',e)}
+function fSalida(r,e){fDrawer('Autorizar salida del equipo',`${fEq(e)}<div class="dxr"><div><span class="note">Venta</span><b>${esc(e.sale?.folio||'')}</b></div><div><span class="note">Comprador</span><b>${esc(nom(e.buyer))}</b></div><div><span class="note">Monto, IVA incluido</span><b>${money(e.pay?.amount)}</b></div><div><span class="note">Depósito en</span><b>${esc(e.pay?.cuenta||'')}</b></div></div>
+   <h3>Factura</h3>${archBox(e.facId,e.fac)}<details style="margin-top:8px"><summary>Ver el váucher del depósito</summary>${archBox(e.pay?.fileId,e.pay?.file,300)}</details>
+   <div class="row fm-nav"><span class="sp"></span><button class="btn p" id="f-ok">Autorizar salida</button></div>`);
+  archVer($('#drawer'));$('#drawer details')?.addEventListener('toggle',()=>archVer($('#drawer')));
+  $('#f-ok').onclick=()=>{salidaOk(r,e);closeDrawer();save();render();toast('Salida autorizada. Se avisó al ingeniero para agendar la entrega')}}
 
 /* ================= DESTRUCCIÓN ================= */
 VIEWS.destruccion=()=>{
@@ -1441,11 +1494,12 @@ after.fiscal=()=>{const res=(id,txt)=>{const r=S.reqs.find(x=>x.id===id),e=S.ite
 /* ================= CORREOS ================= */
 function mailCard(c){return `<div class="mc"><div class="mc-logo"><img src="${$('.navlogo')?.src||''}" alt="CICLO"></div><div class="mc-b"><h3>${esc(c.titulo)}</h3>${c.hola?`<p>${esc(c.hola)}</p>`:''}
   ${(c.datos||[]).map(d=>`<div class="mc-r"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join('')}${c.estado?`<div class="mc-r"><span>Estado</span><b><span class="mc-pill">${esc(c.estado)}</span></b></div>`:''}
+  ${(c.adjN||[]).length?`<div class="mc-adj">${c.adjN.map(id=>`<button class="btn sm" data-arch-open="${esc(id)}">📎 Ver adjunto</button>`).join('')}</div>`:''}
   ${(c.acciones||[]).length?`<div class="mc-box"><b>${esc(c.caja||'Responde la solicitud')}</b>${c.nota?`<span class="note">${esc(c.nota)}</span>`:''}<div class="row" style="gap:8px;justify-content:center">${c.acciones.map(x=>`<button class="btn ${x.k==='no'?'':'p'}" data-ma="${esc(x.a)}">${esc(x.t)}</button>`).join('')}</div></div>`:''}
   ${c.ver?`<p class="mc-ver">También puedes entrar a CICLO y ver la solicitud en detalle. <a href="#" data-ma="${esc(c.ver)}">Ir a CICLO →</a></p>`:''}</div></div>`}
 function mailHtml(m){if(m.card)return `<div class="mail"><div class="mail-h"><b>${esc(m.subj)}</b><div class="note">Para: ${esc(m.to)} · ${fd(m.d)} · ${esc(m.st||'Simulado')}</div></div>${mailCard(m.card)}</div>`;return `<div class="mail"><div class="mail-h"><b>${esc(m.subj)}</b><div class="note">Para: ${esc(m.to)} · ${fd(m.d)} · ${esc(m.st||'Simulado')}</div></div>
   <div class="mail-b"><img src="${$('.navlogo')?.src||''}" alt="CICLO" style="height:46px;width:auto;align-self:flex-start">${(m.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}<div class="row" style="gap:8px">${(m.btns||[]).map((b,k)=>`<button class="btn ${k?'':'p'}" data-ma="${esc(b.a)}">${esc(b.t)}</button>`).join('')}</div></div></div>`}
-function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m)+'<p class="note">Así llega el correo. Los botones hacen lo mismo que en el correo real: abren CICLO en el pendiente.</p>');$$('[data-ma]').forEach(b=>b.onclick=ev=>{ev.preventDefault();closeDrawer();runAct(b.dataset.ma)})}
+function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m)+'<p class="note">Así llega el correo. Los botones hacen lo mismo que en el correo real: abren CICLO en el pendiente.</p>');$$('[data-ma]').forEach(b=>b.onclick=ev=>{ev.preventDefault();closeDrawer();runAct(b.dataset.ma)});$$('[data-arch-open]').forEach(b=>b.onclick=()=>{b.outerHTML=archBox(b.dataset.archOpen,'adjunto',300);archVer($('#drawer'))})}
 /* Enlaces de los correos: ?confirmar=…, ?abrir=SOL-…(&ok=1), ?compras=1, ?vista=… */
 function runAct(q){const p=new URLSearchParams(q);
   if(p.get('confirmar')){confirmarCuenta(p.get('confirmar'));return}
@@ -1463,7 +1517,8 @@ function runAct(q){const p=new URLSearchParams(q);
 /* Respuesta desde el botón del correo: aprueba directo y muestra "Listo"; lo demás abre la solicitud. */
 function mailAct(r,e,q){
   if(r.type==='DEPOSITO'&&q==='no'){fDeposito(r,e,{res:'no',cuenta:'',motd:''});return}
-  if(q!=='ap'||!['PRECIO','VB','DEPOSITO'].includes(r.type)){openReq(r.id);return}
+  if(q!=='ap'||!['PRECIO','VB','DEPOSITO','SALIDA'].includes(r.type)){openReq(r.id);return}
+  if(r.type==='SALIDA'){salidaOk(r,e);save();render();doneBox('Listo, salida autorizada',`El ingeniero de ${tCase(e.CLINICA)} ya recibió el aviso para agendar la entrega con ${nom(e.buyer)}.`);return}
   if(r.type==='DEPOSITO'){pickBox(`¿En qué cuenta se recibió la transferencia de <b>${money(e.pay?.amount)}</b> (${esc(e.sale?.folio||'')})?`,CUENTAS,c=>{e.pay.cuenta=c;H(e,`Ingresos confirmó el depósito desde el correo · recibido en ${c}`,'ING');resolve(r.id,'ap');
     doneBox('Listo, depósito confirmado',`Quedó registrado en ${c}. Facturación ya tiene la solicitud de la factura.`)});return}
   const reu=e.sal?.tipo==='REUSO',pr=money(e.price?.aut);
@@ -1486,16 +1541,20 @@ VIEWS.correos=()=>{const tabs=[['','Todos'],['COM','Compradores'],['SIS','Sistem
 after.correos=()=>$$('[data-mt]').forEach(b=>b.onclick=()=>{S.mailTab=b.dataset.mt;render()});
 VIEWS.correosCfg=()=>{const K=C(),c=K.correos||(K.correos={}),L=engList();
   return `<div><h1>Correos de notificación</h1><p class="sub">A dónde manda CICLO cada aviso. Si un área no tiene correo, el aviso queda solo en la bandeja de Correos.</p></div>
-  <div class="card"><h2>Áreas</h2><div class="form" style="margin-top:10px">${[['AF','Activo Fijo','precios, vistos buenos, equipo sin venta y donaciones'],['ING','Ingresos','validar transferencias'],['FAC','Facturación','emitir facturas a público en general'],['FIS','Fiscal (Jurídico)','revisar facturas de donación']].map(([k,l,d])=>`<div class="fld"><label for="mc-${k}">${l}</label><input type="email" id="mc-${k}" data-mc="${k}" value="${esc(c[k]||'')}" placeholder="correo del área"><span class="note">Recibe: ${d}.</span></div>`).join('')}</div>
+  <div class="card"><h2>Áreas</h2><div class="form" style="margin-top:10px">${[['AF','Activo Fijo','precios, vistos buenos, autorizar la salida con la factura, equipo sin venta y donaciones'],['ING','Ingresos','validar transferencias, con el comprobante adjunto'],['FAC','Facturación','emitir facturas a público en general'],['FIS','Fiscal (Jurídico)','revisar facturas de donación'],['SIS','Sistemas (respaldo)','avisos de ingenieros que no tienen correo registrado']].map(([k,l,d])=>`<div class="fld"><label for="mc-${k}">${l}</label><input type="email" id="mc-${k}" data-mc="${k}" value="${esc(c[k]||'')}" placeholder="correo del área"><span class="note">Recibe: ${d}.</span></div>`).join('')}</div>
    <div class="fld" style="margin-top:12px;max-width:420px"><label for="mcdom">Dominio institucional para crear cuentas <span class="note">Opcional</span></label><input type="text" id="mcdom" value="${esc(K.dominio||'')}" placeholder="Ejemplo: salud-digna.org"><span class="note">Si lo llenas, solo se pueden crear cuentas con correos de ese dominio.</span></div>
    <label class="chk" style="margin-top:12px"><input type="checkbox" id="vademo" ${K.demo!==false?'checked':''}> <span>Modo demostración: mostrar "Estás viendo como" a todos. Si lo apagas, los compradores no lo ven; el administrador entra con <span class="mono">?perfil=admin</span>.</span></label>
+   <label class="chk" style="margin-top:12px"><input type="checkbox" id="sistodo" ${c.sisTodo?'checked':''}> <span>Para el demo: mandar <b>todos</b> los avisos de ingenieros al correo de Sistemas (respaldo), aunque el ingeniero tenga correo.</span></label>
    <label class="chk" style="margin-top:12px"><input type="checkbox" id="mcon" ${K.enviar!==false?'checked':''}> <span>Enviar correos reales ${GAS?'':'(solo en la versión publicada; en este archivo son simulados)'}</span></label></div>
+  <div class="card"><h2>Cuenta para los depósitos</h2><p class="note">Sale en el correo del comprador al apartar y en lo que revisa Ingresos. El concepto siempre es el folio de la venta.</p><div class="form" style="margin-top:10px">${[['banco','Banco'],['titular','Titular'],['clabe','CLABE']].map(([k,l])=>`<div class="fld"><label for="bk-${k}">${l}</label><input type="text" id="bk-${k}" data-bk="${k}" value="${esc((K.banco||{})[k]||'')}"></div>`).join('')}</div></div>
   <div class="card"><h2>Ingenieros de Sistemas</h2><p class="note">Reciben la alerta preventiva, los diagnósticos devueltos, las salidas aprobadas y las entregas por agendar. El correo se cambia en <a href="#" data-tab2="ingenieros">Clínicas por ingeniero</a>.</p>
    <div class="tbl" style="margin-top:8px"><table><tr><th>Ingeniero</th><th>Correo</th><th class="n">Clínicas</th></tr>${L.map(g=>`<tr><td>${esc(tCase(g.nombre)||'Sin asignar')}</td><td class="mono">${esc(g.correo||'—')}</td><td class="n">${g.clinicas.length}</td></tr>`).join('')}</table></div></div>
-  <div class="card"><h2>Compradores</h2><p class="note">Cada comprador recibe sus avisos en el correo con el que creó su cuenta: confirmación de la cuenta, apartado y datos para transferir, pago confirmado, factura, cita y entrega.</p></div>`};
+  <div class="card"><h2>Compradores</h2><p class="note">Cada comprador recibe sus avisos en el correo con el que creó su cuenta. De su compra le llegan solo tres: 1) apartaste, deposita en 1 día y adjunta tu comprobante; 2) recibimos tu pago; 3) pasa a recoger tu equipo en tal fecha y hora. Si no deposita a tiempo, también se le avisa que el equipo regresó al Bazar.</p></div>`};
 after.correosCfg=()=>{$$('[data-mc]').forEach(i=>i.onchange=()=>{const v=i.value.trim();if(v&&!okMail(v)){toast('Correo no válido');return}C().correos[i.dataset.mc]=v;save();toast('Correo guardado')});
   $('#mcdom').onchange=ev=>{C().dominio=ev.target.value.trim().replace(/^@/,'').toLowerCase();save();toast(C().dominio?'Solo correos @'+C().dominio:'Cualquier correo puede crear cuenta')};
   $('#vademo').onchange=ev=>{C().demo=ev.target.checked;save();render()};
+  $$('[data-bk]').forEach(i=>i.onchange=()=>{C().banco[i.dataset.bk]=i.value.trim();save();toast('Dato de la cuenta guardado')});
+  $('#sistodo').onchange=ev=>{C().correos.sisTodo=ev.target.checked;save();toast(ev.target.checked?'Los avisos de ingenieros irán al correo de Sistemas':'Cada ingeniero recibe sus avisos')};
   $('#mcon').onchange=ev=>{C().enviar=ev.target.checked;save();toast(ev.target.checked?'Se enviarán correos reales':'Los correos solo quedarán en la bandeja')};
   $$('[data-tab2]').forEach(a=>a.onclick=ev=>{ev.preventDefault();S.regTab=a.dataset.tab2;render()})};
 
@@ -1787,7 +1846,7 @@ function resolve(id,act,val){const r=S.reqs.find(x=>x.id===id);const e=S.items[r
   if(r.type==='DEPOSITO'){if(act==='rej'){e.p='PAGO';e.pay.rej=(e.pay.rej||0)+1;e.pay.dl=addBiz(S.today,C().plazo.reintento);H(e,`Ingresos no encontró la transferencia · el comprador tiene hasta el ${fd(e.pay.dl)} para corregir`,'ING');
       mailTo(e.sale?.email,`[CICLO] No encontramos tu transferencia · ${e.sale.folio}`,[`Ingresos no encontró tu transferencia de ${money(e.pay.amount)}.${e.pay.motRej?' Motivo: '+e.pay.motRej+'.':''}`,`Revisa tu comprobante y vuelve a subirlo a más tardar el ${fd(e.pay.dl)}.`],[{t:'Subir comprobante',a:'compras=1'}],e,'COM')}
     else{e.pay.ok=true;e.p='FACTURA';H(e,'Ingresos confirmó la transferencia · el equipo sale del stock','ING');
-      mailTo(e.sale?.email,`[CICLO] Pago confirmado · ${e.sale.folio}`,[`Ingresos confirmó tu pago de ${money(e.pay.amount)}.`,'Facturación prepara tu factura a público en general y después te avisamos la fecha de entrega.'],[{t:'Ver mi compra',a:'compras=1'}],e,'COM');newReq('FACTURA',e,{amount:e.pay.amount})}}
+      mailTo(e.sale?.email,`[CICLO] Recibimos tu pago · ${e.sale.folio}`,[`¡Hemos recibido tu pago de ${money(e.pay.amount)} con éxito!`,'Espera el correo con la fecha de entrega con el ingeniero de tu clínica.'],[{t:'Ver mi compra',a:'compras=1'}],e,'COM',{titulo:'¡Recibimos tu pago!',hola:`Hola, ${nom(e.buyer)}. Hemos recibido tu pago con éxito. Espera el correo con la fecha de entrega con el ingeniero de tu clínica.`,datos:[['Equipo',eqName(e)],['Venta',e.sale.folio],['Monto, IVA incluido',money(e.pay.amount)],['Clínica',tCase(e.CLINICA)]],estado:'Pago recibido',acciones:[]});newReq('FACTURA',e,{amount:e.pay.amount})}}
   save();render();toast(`${r.id} ${r.state.toLowerCase()} · ${ST[e.p][0]}`)}
 
 function sign(emp){const L=S.cartas[emp],v=L[L.length-1];v.st='Firmada';v.signed=S.today;save();render();toast(`Carta ${v.folio} firmada y resguardada`)}

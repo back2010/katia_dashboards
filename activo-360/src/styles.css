@@ -638,3 +638,11 @@ body.no-adm .adm{display:none}
 .mc-box .btn:not(.p){background:#fff;color:#16231c;border-color:#c9d3ce}
 .mc-ver{margin:10px 0 0;text-align:center;font-size:13px;color:#5d6e65}.mc-ver a{color:#0b7a48;font-weight:700;text-decoration:none}
 .done-i{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:800;background:#e1f4e8;color:#1f8a4c}.done-i.n{background:#e3ecfb;color:#2b5fb3;font-style:italic;font-family:Georgia,serif}
+
+/* Visor de váucher y factura */
+.arch{display:grid;gap:8px;margin:6px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.arch img{max-width:100%;max-height:520px;object-fit:contain;border-radius:8px;background:#fff;justify-self:center}
+.arch iframe{width:100%;border:0;border-radius:8px;background:#fff}
+.arch pre{max-height:300px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:0}
+.arch .btn{justify-self:start;text-decoration:none;color:inherit}
+.mc-adj{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
