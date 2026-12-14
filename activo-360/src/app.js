@@ -126,7 +126,7 @@ function greet(){const d=new Date(),h=d.getHours();const s=h<12?'Buenos días':h
   const f=DIAS[d.getDay()].replace(/^./,c=>c.toUpperCase())+', '+d.getDate()+' de '+MESL[d.getMonth()];return{s,n,f,line:n?`${s}, <b>${esc(n)}</b>`:s}}
 function paintGreet(){const g=greet(),a=alerts();$('#greet').innerHTML=`<div class="gh">${g.line}</div><div class="gs">${g.f} · CICLO</div>`;
   const nb=a.filter(x=>x.l!=='info').length;$('#bell').innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>${nb?`<span>${nb}</span>`:''}`;$('#bell').setAttribute('aria-label',`Alertas: ${nb}`)}
-function welcome(){try{if(sessionStorage.getItem('a360-hola'))return;sessionStorage.setItem('a360-hola','1')}catch(e){}
+function welcome(){if(/(^|&|\?)(abrir|como|confirmar|compras|vista|perfil)=/.test(String(window.A360_PARAMS||'')+location.search))return;try{if(sessionStorage.getItem('a360-hola'))return;sessionStorage.setItem('a360-hola','1')}catch(e){}
   const g=greet(),a=alerts(),bad=a.filter(x=>x.l==='bad').length,warn=a.filter(x=>x.l==='warn').length;
   const el=document.createElement('div');el.className='hola';el.innerHTML=`<div class="holac" role="dialog" aria-label="Bienvenida"><img src="${$('.navlogo').src}" alt=""><h2>${g.line}</h2><p>${g.f}</p>
    <div class="holak"><span class="pill p-bad">${bad} urgentes</span><span class="pill p-warn">${warn} por atender</span></div>
@@ -262,17 +262,32 @@ function reqInfo(r,e){const L=[`Equipo: ${eqName(e)} · activo ${e.ID_ACTIVO} ·
   if(r.type==='VB')L.push(e.sal?.tipo==='REUSO'?`Sistemas propone reutilizarlo en ${e.sal.area}.`:'Sistemas propone destruirlo: no enciende.');if(r.type==='DONFACT'||r.type==='REVFIS')L.push(`Donataria: ${e.don?.org||''}`);return L}
 function mailReq(r,e,rec){const t=RT[r.type],who=t.a==='SIS'?tCase(engOf(e)?.nombre||e.INGENIERO):AREAS[t.a];
   mailTo(areaMail(t.a,e)||AREAS[t.a],`[CICLO] ${rec?'Recordatorio: ':''}${t.n} · ${e.sale?.folio||e.ID_ACTIVO}`,[`${who}: tienes que ${t.d}.`,...reqInfo(r,e)],
-    [...(QUICK[r.type]?[{t:QUICK[r.type],a:`abrir=${r.id}&ok=1`}]:[]),{t:'Abrir en CICLO',a:`abrir=${r.id}`}],e,t.a)}
+    [{t:'Abrir en CICLO',a:`abrir=${r.id}`}],e,t.a,reqCard(r,e,rec,who))}
+/* Correo tipo "solicitud" (como los avisos de vacaciones): los datos en renglones y, cuando se puede, Aprobar/Rechazar ahí mismo. */
+function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.tipo==='REUSO';
+  const d=[['Solicitud',t.n],['Equipo',eqName(e)],['Activo',e.ID_ACTIVO],['Clínica',tCase(e.CLINICA)]];
+  if(r.type==='PRECIO'&&e.price?.aut!=null)d.push(['Precio sugerido',money(e.price.aut)]);else if(r.amount!=null)d.push(['Monto, IVA incluido',money(r.amount)]);
+  if(e.sale)d.push(['Venta',e.sale.folio],['Comprador',nom(e.buyer)]);
+  if(r.type==='DEPOSITO'&&e.pay?.file)d.push(['Comprobante',e.pay.file]);
+  if(r.type==='VB')d.push(['Propuesta de Sistemas',reu?`Reutilizarlo en ${e.sal.area}`:'Destruirlo: no enciende']);
+  if((r.type==='DONFACT'||r.type==='REVFIS')&&e.don?.org)d.push(['Donataria',e.don.org]);
+  d.push(['Solicitado el',fd(r.created)]);if(r.dl)d.push(['Fecha límite',fd(r.dl)]);
+  const acc={PRECIO:[{t:'Rechazar o cambiar',a:A,k:'no'},{t:`Autorizar ${money(e.price?.aut)}`,a:A+'&r=ap'}],
+    VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
+    DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}]}[r.type];
+  const nota={FACTURA:'Para esta necesitas adjuntar la factura.',AGENDA:'Para esta necesitas elegir la fecha de entrega.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
+  return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
+    datos:d,estado:'Pendiente',caja:acc?'Responde la solicitud':'Atiende la solicitud',nota:acc?(r.type==='DEPOSITO'?'Si lo recibiste, solo eliges la cuenta y listo.':''):nota,acciones:acc||[{t:'Atender en CICLO',a:A}],ver:acc?A:''}}
 function curReq(e){return S.reqs.find(r=>r.eq===e._i&&r.state==='Pendiente')}
 function closeReq(r,state){if(!r)return;r=S.reqs.find(x=>x.id===r.id)||r;r.state=state||'Aprobada';r.res=fd(S.today);r.resD=S.today}
 /* Correos: siempre quedan en la bandeja simulada; con Apps Script y un correo real, también se envían. */
 let MUTE=0;
-function mailTo(to,subj,lines,btns,e,area){if(!to)return;const m={d:S.today,to,subj,lines:lines||[],btns:btns||[],eq:e?e._i:null,area:area||''};S.mails.unshift(m);if(S.mails.length>150)S.mails.length=150;
+function mailTo(to,subj,lines,btns,e,area,card){if(!to)return;const m={d:S.today,to,subj,lines:lines||[],btns:btns||[],eq:e?e._i:null,area:area||''};if(card)m.card=card;S.mails.unshift(m);if(S.mails.length>150)S.mails.length=150;
   if(GAS&&!MUTE&&C().enviar!==false&&okMail(to)&&!/@demo\./i.test(to)){m.st='Por enviar';MAILQ.push(m);push()}
   else m.st=/@demo\./i.test(to)?'Simulado (correo de ejemplo)':/@/.test(to)?'Simulado':'Simulado (sin correo registrado)'}
 /* Los correos reales salen después de guardar el estado en la hoja (el servidor solo envía a correos registrados). */
 const MAILQ=[];
-function mailFlush(){MAILQ.splice(0).forEach(m=>google.script.run.withSuccessHandler(r=>{m.st=r&&r.ok?'Enviado':'No enviado: '+(r&&r.msg||'');saveLocal();push()}).withFailureHandler(err=>{m.st='No enviado: '+(err&&err.message||err);saveLocal()}).enviarCorreo(m.to,m.subj,m.lines,m.btns))}
+function mailFlush(){MAILQ.splice(0).forEach(m=>google.script.run.withSuccessHandler(r=>{m.st=r&&r.ok?'Enviado':'No enviado: '+(r&&r.msg||'');saveLocal();push()}).withFailureHandler(err=>{m.st='No enviado: '+(err&&err.message||err);saveLocal()}).enviarCorreo(m.to,m.subj,m.lines,m.btns,m.card||null))}
 const mail=(to,subj,body,e)=>mailTo(to,subj,String(body||'').split('\n'),[],e);
 function addFile(e,name){if(!e.sale)return;e.sale.files.push({d:S.today,name});log('POST','https://www.googleapis.com/upload/drive/v3/files','g',{carpeta:'CICLO / Ventas / '+e.sale.folio,archivo:name},'Guarda el documento en la carpeta de la venta en Drive.')}
 
@@ -637,7 +652,7 @@ function comoPerfil(k){const e=demoEq();S.dxId=null;
   else if(k==='com'){const u=cuentaPrueba();if(u&&e){u.ciudad=e.MUNICIPIO}if(u)setSes(u.id);setRole('com');go('bazar')}
   else if(ROLES[k])setRole(k);else setRole('admin');try{history.replaceState(null,'',location.pathname)}catch(x){}}
 function demoLinks(){const base=(GAS&&window.A360_URL)||location.href.split('?')[0].split('#')[0];
-  return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}
+  return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener" data-como="${k}">${t} ↗</a>`).join('')}
 function demoCard(){const e=demoEq(),g=e&&engOf(e);
   return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(String(e.MUNICIPIO||'').trim()))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
   <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div>${e?`<p class="note" style="margin:12px 0 6px">Abre una pestaña por perfil (cada botón abre una nueva, ya en su perfil):</p><div class="row" style="gap:6px;flex-wrap:wrap">${demoLinks()}</div>`:''}</div>`}
@@ -1424,9 +1439,13 @@ after.fiscal=()=>{const res=(id,txt)=>{const r=S.reqs.find(x=>x.id===id),e=S.ite
   $$('[data-fok]').forEach(b=>b.onclick=()=>res(b.dataset.fok,'Sin observaciones'));
   $$('[data-fobs]').forEach(b=>b.onclick=()=>{const t=$('#fo-'+b.dataset.fobs).value.trim();if(!t){toast('Escribe la observación');return}res(b.dataset.fobs,'Con observaciones: '+t)})};
 /* ================= CORREOS ================= */
-function mailHtml(m){return `<div class="mail"><div class="mail-h"><b>${esc(m.subj)}</b><div class="note">Para: ${esc(m.to)} · ${fd(m.d)} · ${esc(m.st||'Simulado')}</div></div>
+function mailCard(c){return `<div class="mc"><div class="mc-logo"><img src="${$('.navlogo')?.src||''}" alt="CICLO"></div><div class="mc-b"><h3>${esc(c.titulo)}</h3>${c.hola?`<p>${esc(c.hola)}</p>`:''}
+  ${(c.datos||[]).map(d=>`<div class="mc-r"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join('')}${c.estado?`<div class="mc-r"><span>Estado</span><b><span class="mc-pill">${esc(c.estado)}</span></b></div>`:''}
+  ${(c.acciones||[]).length?`<div class="mc-box"><b>${esc(c.caja||'Responde la solicitud')}</b>${c.nota?`<span class="note">${esc(c.nota)}</span>`:''}<div class="row" style="gap:8px;justify-content:center">${c.acciones.map(x=>`<button class="btn ${x.k==='no'?'':'p'}" data-ma="${esc(x.a)}">${esc(x.t)}</button>`).join('')}</div></div>`:''}
+  ${c.ver?`<p class="mc-ver">También puedes entrar a CICLO y ver la solicitud en detalle. <a href="#" data-ma="${esc(c.ver)}">Ir a CICLO →</a></p>`:''}</div></div>`}
+function mailHtml(m){if(m.card)return `<div class="mail"><div class="mail-h"><b>${esc(m.subj)}</b><div class="note">Para: ${esc(m.to)} · ${fd(m.d)} · ${esc(m.st||'Simulado')}</div></div>${mailCard(m.card)}</div>`;return `<div class="mail"><div class="mail-h"><b>${esc(m.subj)}</b><div class="note">Para: ${esc(m.to)} · ${fd(m.d)} · ${esc(m.st||'Simulado')}</div></div>
   <div class="mail-b"><img src="${$('.navlogo')?.src||''}" alt="CICLO" style="height:46px;width:auto;align-self:flex-start">${(m.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}<div class="row" style="gap:8px">${(m.btns||[]).map((b,k)=>`<button class="btn ${k?'':'p'}" data-ma="${esc(b.a)}">${esc(b.t)}</button>`).join('')}</div></div></div>`}
-function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m)+'<p class="note">Así llega el correo. Los botones hacen lo mismo que en el correo real: abren CICLO en el pendiente.</p>');$$('[data-ma]').forEach(b=>b.onclick=()=>{closeDrawer();runAct(b.dataset.ma)})}
+function openMail(i){const m=S.mails[i];if(!m)return;fDrawer('Correo',mailHtml(m)+'<p class="note">Así llega el correo. Los botones hacen lo mismo que en el correo real: abren CICLO en el pendiente.</p>');$$('[data-ma]').forEach(b=>b.onclick=ev=>{ev.preventDefault();closeDrawer();runAct(b.dataset.ma)})}
 /* Enlaces de los correos: ?confirmar=…, ?abrir=SOL-…(&ok=1), ?compras=1, ?vista=… */
 function runAct(q){const p=new URLSearchParams(q);
   if(p.get('confirmar')){confirmarCuenta(p.get('confirmar'));return}
@@ -1434,13 +1453,31 @@ function runAct(q){const p=new URLSearchParams(q);
   if(p.get('como')){comoPerfil(p.get('como'));return}
   if(p.get('compras')){S.role='com';S.view='compras';render();return}
   if(p.get('vista')){const v=p.get('vista');if(['misequipos','pend'].includes(v)&&!ING()){const g=engList()[0];if(g){S.role='ing';S.asEng=g.id}}S.view=v;render();return}
-  const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id);if(!r){toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
+  const id=p.get('abrir');if(!id)return;const r=S.reqs.find(x=>x.id===id),rq=p.get('r');if(!r){rq?doneBox('Esta solicitud ya no existe','Puede que ya la hayan atendido.',false):toast('Ese pendiente ya no existe');return}if(r.state!=='Pendiente'){const m=`Ya estaba ${r.state.toLowerCase()}${r.res?' desde el '+r.res:''}. No hay nada más que hacer.`;rq?doneBox('Esta solicitud ya se respondió',m,false):toast(`Ese pendiente ya se resolvió (${r.state.toLowerCase()})`);return}
   const e=S.items[r.eq],a=RT[r.type].a;
   if(a==='SIS'){const g=engOf(e);if(g){S.role='ing';S.asEng=g.id}else{S.role='admin';S.asEng=null}S.engClinic=e.CLINICA;S.view='ingeniero';render();return}
   S.role={AF:'af',ING:'ingr',FAC:'fac',FIS:'fis'}[a]||'admin';S.asEng=null;S.view={FAC:'facturacion',FIS:'fiscal'}[a]||'pend';render();
+  if(rq){mailAct(r,e,rq);return}
   if(p.get('ok')&&QUICK[r.type]){confirmBox(`${esc(QUICK[r.type])}: <b>${esc(RT[r.type].n)}</b> de ${esc(eqName(e))}${r.type==='PRECIO'?` en ${money(e.price?.aut)}`:''}.`,'Sí, autorizar',()=>quickOk(r));return}
   if(['PRECIO','DECISION','VB','DEPOSITO','DONFACT'].includes(r.type))openReq(r.id)}
-function quickOk(r){const e=S.items[r.eq];if(r.type==='PRECIO'){H(e,'Activo Fijo autorizó el precio sugerido desde el correo','AF');resolve(r.id,'ap');return}if(r.type==='VB'){vbOk(r,e);save();render()}}
+/* Respuesta desde el botón del correo: aprueba directo y muestra "Listo"; lo demás abre la solicitud. */
+function mailAct(r,e,q){
+  if(r.type==='DEPOSITO'&&q==='no'){fDeposito(r,e,{res:'no',cuenta:'',motd:''});return}
+  if(q!=='ap'||!['PRECIO','VB','DEPOSITO'].includes(r.type)){openReq(r.id);return}
+  if(r.type==='DEPOSITO'){pickBox(`¿En qué cuenta se recibió la transferencia de <b>${money(e.pay?.amount)}</b> (${esc(e.sale?.folio||'')})?`,CUENTAS,c=>{e.pay.cuenta=c;H(e,`Ingresos confirmó el depósito desde el correo · recibido en ${c}`,'ING');resolve(r.id,'ap');
+    doneBox('Listo, depósito confirmado',`Quedó registrado en ${c}. Facturación ya tiene la solicitud de la factura.`)});return}
+  const reu=e.sal?.tipo==='REUSO',pr=money(e.price?.aut);
+  if(r.type==='VB')H(e,'Activo Fijo dio el visto bueno desde el correo','AF');
+  quickOk(r);
+  doneBox(r.type==='PRECIO'?'Listo, precio autorizado':reu?'Listo, reutilización aprobada':'Listo, destrucción aprobada',
+    r.type==='PRECIO'?`${eqName(e)} ya está publicado en el Bazar en ${pr}.`:reu?`Sistemas ya recibió el aviso para reasignarlo en ${e.sal.area}.`:'Sistemas ya recibió el aviso para pedir la recolección.')}
+function doneBox(t,msg,ok=true){document.querySelectorAll('.cfm.done,.hola').forEach(x=>x.remove());const el=document.createElement('div');el.className='cfm done';
+  el.innerHTML=`<div role="alertdialog" aria-label="${esc(t)}" style="text-align:center"><div class="done-i ${ok?'':'n'}">${ok?'✓':'i'}</div><h2 style="margin:6px 0 8px">${esc(t)}</h2><p>${esc(msg)}</p><p class="note" style="margin-top:-6px">Ya puedes cerrar esta pestaña.</p><button class="btn p" data-y>Entrar a CICLO</button></div>`;
+  document.body.appendChild(el);el.querySelector('[data-y]').onclick=()=>el.remove()}
+function pickBox(msg,opts,fn){const el=document.createElement('div');el.className='cfm';
+  el.innerHTML=`<div role="alertdialog" aria-label="Elegir"><p>${msg}</p><div style="display:grid;gap:8px">${opts.map((o,i)=>`<button class="btn" data-i="${i}">${esc(o)}</button>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-n>Regresar</button></div></div>`;
+  document.body.appendChild(el);el.querySelector('[data-n]').onclick=()=>el.remove();el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{el.remove();fn(opts[+b.dataset.i])})}
+function quickOk(r,silent){const e=S.items[r.eq];if(r.type==='PRECIO'){if(!silent)H(e,'Activo Fijo autorizó el precio sugerido desde el correo','AF');resolve(r.id,'ap');return}if(r.type==='VB'){vbOk(r,e);save();render()}}
 VIEWS.correos=()=>{const tabs=[['','Todos'],['COM','Compradores'],['SIS','Sistemas'],['AF','Activo Fijo'],['ING','Ingresos'],['FAC','Facturación'],['FIS','Fiscal']];
   const l=S.mails.map((m,i)=>[m,i]).filter(([m])=>!S.mailTab||m.area===S.mailTab).slice(0,120);
   return `<div><h1>Correos</h1><p class="sub">Cada aviso que manda CICLO, con sus botones. ${GAS?'En la versión publicada salen de verdad a los correos registrados en Reglas › Correos de notificación; los que no tienen correo quedan solo aquí.':'En este archivo los correos son simulados: puedes abrirlos y usar sus botones.'}</p></div>
@@ -1821,7 +1858,10 @@ function cleanLogo(){const img=$('.navlogo');if(!img||img.dataset.ok)return;cons
 cleanLogo();
 load();if(!S.cuentas)S.cuentas=[];cuentaPrueba();if(window.A360_SIM&&S.feedStamp&&!S.simDone&&!/^Demo/.test(S.src||''))simulate();render();if(curRole()!=='com')welcome();TRZ.live=true;
 /* Enlaces que llegan desde los correos (?abrir=…, ?confirmar=…). Con la hoja, se aplican cuando ya cargó el estado compartido. */
-const QRY=String(window.A360_PARAMS||location.search.slice(1)||'');if(/(^|&)(abrir|confirmar|compras|vista|perfil|como)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
+/* Respaldo de las pestañas del demo: si la URL pierde ?como= (implementación vieja, cuenta distinta), la pestaña nueva lo toma de aquí. */
+document.addEventListener('click',ev=>{const a=ev.target.closest&&ev.target.closest('[data-como]');if(a)try{localStorage.setItem('ciclo-como',JSON.stringify({k:a.dataset.como,t:Date.now()}))}catch(x){}},true);
+let QRY=String(window.A360_PARAMS||location.search.slice(1)||'');
+try{const c=JSON.parse(localStorage.getItem('ciclo-como')||'null');if(c&&Date.now()-c.t<15000){localStorage.removeItem('ciclo-como');if(!QRY)QRY='como='+c.k}}catch(x){}if(/(^|&)(abrir|confirmar|compras|vista|perfil|como)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();
 if(GAS)google.script.run.withSuccessHandler(r=>{if(!r)return;if(r.rows&&r.rows.length){S.engs=r.rows.map(x=>({id:String(x[0]),nombre:String(x[1]),correo:String(x[2]),clinicas:String(x[3]).split('|').map(s=>s.trim()).filter(Boolean)}));S.engsV=2}
   const m=String(r.email||'').toLowerCase(),g=m&&engList().find(x=>String(x.correo).toLowerCase()===m);if(g){S.role='ing';S.asEng=g.id}save();render()}).getIngenieros();
