@@ -279,7 +279,8 @@ function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.ti
   const acc={PRECIO:[{t:'Rechazar o cambiar',a:A,k:'no'},{t:`Autorizar ${money(e.price?.aut)}`,a:A+'&r=ap'}],
     VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
     DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}],
-    SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}]}[r.type];
+    SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}],
+    REVFIS:[{t:'Tengo observaciones',a:A,k:'no'},{t:'Sin observaciones',a:A+'&r=ap'}]}[r.type];
   const adj=r.type==='DEPOSITO'?[e.pay?.fileId]:r.type==='SALIDA'?[e.facId,e.pay?.fileId]:r.type==='FACTURA'?[e.solFacId]:[];
   const nota={FACTURA:'El formato de solicitud de factura viene adjunto en Excel. Cuando emitas el CFDI, adjúntalo en CICLO: se envía a Activo Fijo para que autorice la salida.',AGENDA:'Activo Fijo ya autorizó la salida. Elige la fecha y hora de entrega con el comprador.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
   return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
@@ -1546,7 +1547,8 @@ function runAct(q){const p=new URLSearchParams(q);
 /* Respuesta desde el botón del correo: aprueba directo y muestra "Listo"; lo demás abre la solicitud. */
 function mailAct(r,e,q){
   if(r.type==='DEPOSITO'&&q==='no'){fDeposito(r,e,{res:'no',cuenta:'',motd:''});return}
-  if(q!=='ap'||!['PRECIO','VB','DEPOSITO','SALIDA'].includes(r.type)){openReq(r.id);return}
+  if(q!=='ap'||!['PRECIO','VB','DEPOSITO','SALIDA','REVFIS'].includes(r.type)){if(r.type!=='REVFIS')openReq(r.id);return}
+  if(r.type==='REVFIS'){closeReq(r,'Revisada');e.don.fiscal='Sin observaciones';H(e,'Fiscal (Jurídico) revisó la factura de la donación desde el correo: sin observaciones','FIS');save();render();doneBox('La revisión quedó registrada',`Revisaste sin observaciones la factura de la donación de ${eqName(e)} a ${e.don.org}.`);return}
   if(r.type==='SALIDA'){salidaOk(r,e);save();render();doneBox('Listo, salida autorizada',`El ingeniero de ${tCase(e.CLINICA)} ya recibió el aviso para agendar la entrega con ${nom(e.buyer)}.`);return}
   if(r.type==='DEPOSITO'){pickBox(`¿En qué cuenta se recibió la transferencia de <b>${money(e.pay?.amount)}</b> (${esc(e.sale?.folio||'')})?`,CUENTAS,c=>{e.pay.cuenta=c;H(e,`Ingresos confirmó el depósito desde el correo · recibido en ${c}`,'ING');resolve(r.id,'ap');
     doneBox('Listo, depósito confirmado',`Quedó registrado en ${c}. Facturación ya tiene la solicitud de la factura.`)});return}
@@ -1556,7 +1558,7 @@ function mailAct(r,e,q){
   doneBox(r.type==='PRECIO'?'Listo, precio autorizado':reu?'Listo, reutilización aprobada':'Listo, destrucción aprobada',
     r.type==='PRECIO'?`${eqName(e)} ya está publicado en el Bazar en ${pr}.`:reu?`Sistemas ya recibió el aviso para reasignarlo en ${e.sal.area}.`:'Sistemas ya recibió el aviso para pedir la recolección.')}
 function doneBox(t,msg,ok=true){document.querySelectorAll('.cfm.done,.hola').forEach(x=>x.remove());const el=document.createElement('div');el.className='cfm done';
-  el.innerHTML=`<div role="alertdialog" aria-label="${esc(t)}" style="text-align:center"><div class="done-i ${ok?'':'n'}">${ok?'✓':'i'}</div><h2 style="margin:6px 0 8px">${esc(t)}</h2><p>${esc(msg)}</p><p class="note" style="margin-top:-6px">Ya puedes cerrar esta pestaña.</p><button class="btn p" data-y>Entrar a CICLO</button></div>`;
+  el.innerHTML=`<div role="alertdialog" aria-label="${esc(t)}" style="text-align:center"><div class="done-i ${ok?'':'n'}">${ok?'✓':'i'}</div><h2 style="margin:6px 0 8px">${esc(t)}</h2><p>${esc(msg)}</p><p style="margin:14px 0 8px"><b>¿Quieres ver el detalle de esta solicitud?</b></p><button class="btn p" data-y>Entrar a CICLO</button></div>`;
   document.body.appendChild(el);el.querySelector('[data-y]').onclick=()=>el.remove()}
 function pickBox(msg,opts,fn){const el=document.createElement('div');el.className='cfm';
   el.innerHTML=`<div role="alertdialog" aria-label="Elegir"><p>${msg}</p><div style="display:grid;gap:8px">${opts.map((o,i)=>`<button class="btn" data-i="${i}">${esc(o)}</button>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-n>Regresar</button></div></div>`;

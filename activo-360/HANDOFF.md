@@ -170,3 +170,7 @@ Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su
 - "Ejecutar cierre del día" sí envía la alerta preventiva real. Nuevo botón en Administración: "Enviar alertas preventivas ahora" (reenvía las que solo quedaron simuladas).
 - El correo de alerta lista los equipos (activo, modelo, clínica), hasta 15.
 - Textos: la solicitud de Facturación se llama "Emitir CFDI" y el botón del correo "Adjuntar el CFDI".
+
+## Revisión fiscal desde el correo (dic 2026)
+- Jurídico (Fiscal) responde la revisión de la factura de donación desde el correo: "Sin observaciones" la cierra con un clic (`mailAct`, tipo REVFIS); "Tengo observaciones" abre CICLO.
+- La pantalla de confirmación tras aprobar desde el correo (`doneBox`) pregunta "¿Quieres ver el detalle de esta solicitud?" con el botón "Entrar a CICLO".
