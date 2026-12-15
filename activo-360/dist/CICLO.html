@@ -856,6 +856,7 @@ function alerts(){if(!S)return[];const o=[],K=C(),add=(l,cat,t,d,act)=>o.push({l
   S.items.filter(e=>e.p==='DONADO_FACT'&&e.don?.d&&diff(e.don.d,S.today)>K.plazo.donFact).forEach(e=>add('warn','Activo Fijo',`Falta factura de donataria · ${e.ID_ACTIVO}`,`${e.don.org} · entregado ${fd(e.don.d)}`,{eq:e._i}));
   const pl=S.items.filter(e=>e.p==='CONFIRMADO'&&e.AS_ESTATUS==='PLAN DE RENOVACION / ENVIADO A CSI').length;if(pl)add('info','Inventario',`${pl} equipos en plan de renovación`,'Vienen del inventario y esperan diagnóstico del ingeniero',{v:'ingeniero'});
   (S.feedLog||[]).slice(0,3).forEach(f=>add('info','Inventario',f.t,f.d,{v:'inventario'}));
+  if(presenta()){const de=demoEq(),dc=S.demoClin||de?.CLINICA;for(let i=o.length-1;i>=0;i--){const a=o[i].act||{};if(!((de&&a.eq===de._i)||(dc&&a.eng===dc)))o.splice(i,1)}}
   if(AREA())return o.filter(a=>a.cat===ROLE_CAT[AREA()]);
   const g=engCur();return g?o.filter(a=>a.act&&(a.act.eq!=null?mine(S.items[a.act.eq]):a.act.eng?g.clinicas.includes(a.act.eng):false)):o}
 const sinPrecio=s=>curRole()==='ing'?String(s).replace(/\$\s?[\d,.]+(\s?(mil|M))?/g,'$ •••'):s;
@@ -933,15 +934,14 @@ const engMail=n=>{const p=String(n).toLowerCase().normalize('NFD').replace(/[̀-
   return(p.length>=4?p[2]+'.'+p[0]:p.length>=2?p[0]+'.'+p[p.length-1]:p[0]||'ingeniero')+'@demo.ciclo'};
 /* Clínicas por ingeniero: el ingeniero puede cambiar, las clínicas no. Por defecto, pocos escenarios:
    1 clínica con más pendientes, 1 clínica con ventas en curso, 2 clínicas de la misma ciudad y una zona de 3-4 clínicas. */
-function engList(){if(!S.engs||S.engsV!==2){const st={};S.items.forEach(e=>{const o=st[e.CLINICA]??={n:0,pend:0,proc:0,mun:e.MUNICIPIO||'',zona:e.DIVISION||e.ZONA||'',ing:{}};o.n++;
-      if(!e.p&&baseSt(e)!=='VIGENTE')o.pend++;if(e.p)o.proc++;o.ing[e.INGENIERO]=(o.ing[e.INGENIERO]||0)+1});
-    const C=Object.keys(st),used=new Set(),out=[],top=(l,f)=>l.filter(c=>!used.has(c)).sort((a,b)=>f(b)-f(a))[0];
-    const add=cl=>{cl=cl.filter(Boolean);if(!cl.length)return;cl.forEach(c=>used.add(c));const ing={};cl.forEach(c=>Object.entries(st[c].ing).forEach(([k,v])=>ing[k]=(ing[k]||0)+v));
-      const n=Object.entries(ing).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';out.push({id:'ACC-'+(out.length+1),nombre:n,correo:n?engMail(n):'',clinicas:cl.sort()})};
-    add([top(C,c=>st[c].pend)]);add([top(C,c=>st[c].proc*100+st[c].n)]);
-    const grp=k=>{const g={};C.filter(c=>!used.has(c)).forEach(c=>(g[st[c][k]]??=[]).push(c));return Object.values(g).filter(l=>l.length>1).sort((a,b)=>b.length-a.length||sum(b,c=>st[c].n)-sum(a,c=>st[c].n))[0]};
-    add((grp('mun')||[]).sort((a,b)=>st[b].n-st[a].n).slice(0,2));add((grp('zona')||[]).sort((a,b)=>st[b].n-st[a].n).slice(0,4));
-    S.engs=out;S.engsV=2}return S.engs}
+const engsAuto=()=>!S.engs||S.engs.every(g=>/^ACC-\d+$/.test(g.id)&&(!g.correo||/@demo\./i.test(g.correo)));
+function engList(){if(!S.engs||(S.engsV!==3&&engsAuto())){const st={};S.items.forEach(e=>{const o=st[e.CLINICA]??={n:0,mun:String(e.MUNICIPIO||'').trim(),zona:e.DIVISION||e.ZONA||'',sub:e.ZONA||'',ing:{}};o.n++;o.ing[e.INGENIERO]=(o.ing[e.INGENIERO]||0)+1});
+    /* Cada región (división) se reparte entre ingenieros de 4 a 6 clínicas, agrupando por ciudad. Así quedan cubiertas todas las clínicas. */
+    const Z={};Object.keys(st).forEach(c=>(Z[st[c].zona]??=[]).push(c));const out=[],usedN=new Set();
+    Object.keys(Z).sort().forEach(z=>{const cl=Z[z].sort((a,b)=>st[a].sub.localeCompare(st[b].sub)||st[a].mun.localeCompare(st[b].mun)||a.localeCompare(b));const k=Math.max(1,Math.round(cl.length/5)),sz=Math.ceil(cl.length/k);
+      for(let i=0;i<cl.length;i+=sz){const g=cl.slice(i,i+sz),ing={};g.forEach(c=>Object.entries(st[c].ing).forEach(([n,v])=>ing[n]=(ing[n]||0)+v));
+        const n=Object.entries(ing).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).find(x=>x&&!usedN.has(x))||[...new Set(S.items.map(e=>e.INGENIERO))].find(x=>x&&!usedN.has(x))||'';if(n)usedN.add(n);out.push({id:'ACC-'+(out.length+1),nombre:n,correo:n?engMail(n):'',clinicas:g.sort()})}});
+    S.engs=out;S.engsV=3}return S.engs}
 const engLabel=g=>{const cl=g.clinicas||[];if(cl.length===1)return tCase(cl[0]);if(cl.length===2)return tCase(cl[0])+' y '+tCase(cl[1]);
   const z=S.items.find(e=>e.CLINICA===cl[0]);return `${tCase(z?.DIVISION||z?.ZONA||'Zona')} · ${cl.length} clínicas`};
 const engCur=()=>S&&S.role==='ing'?engList().find(g=>g.id===S.asEng)||null:null;
@@ -1286,7 +1286,7 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');try{Ob
 /* ---------- Estado compartido ---------- */
 /* Publicado en Apps Script: el proceso (no el inventario) vive en la pestaña "Estado" de la hoja, así todos ven lo mismo y el Bazar
    se actualiza solo. Abierto como archivo: se comparte entre pestañas del mismo navegador. Las fotos se guardan aparte. */
-const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample','plan','demoEq'];
+const SH=['cfg','reqs','notifs','mails','seq','cuentas','engs','engsV','simDone','today','sample','plan','demoEq','demoClin','presenta'];
 const UI_K=['role','asEng','view','engClinic','dxId','dxDraft','invQ','invClin','invSt','invAs','invPage','segArea','segQ','mailTab','salTab','regTab','bzCity','ctaModo','ctaDraft','panMore','engEdit','engSel','engQ','meqClin','mod'];
 let STATIC=null;const staticKeys=()=>STATIC||(STATIC=new Set([...Object.keys(base0().inv[0]||{}),'_i','TIPO_EQUIPO']));
 const FOTOS={};let FOTO_Q=[];
@@ -1411,20 +1411,35 @@ function tasksFor(r,all){const G=[],add=(t,items,info)=>{if(items.length)G.push(
   if(r==='ingr')rq('DEPOSITO','Depósitos por validar','Validar depósito','req',e=>`Revisa el váucher de ${String(e.buyer||'').split(' · ')[0]} y confirma el depósito`);
   if(r==='fac')rq('FACTURA','Ventas por facturar','Adjuntar CFDI',{v:'facturacion'},e=>`Emite el CFDI de ${e.sale?.folio||'la venta'} y adjúntalo`);
   if(r==='fis')rq('REVFIS','Donaciones por revisar','Revisar',{v:'fiscal'},e=>`Revisa la factura de ${e.don?.org||'la donataria'}`);
+  if(presenta()){const dc=S.demoClin||demoEq()?.CLINICA;G.forEach(g=>g.items=g.items.filter(x=>x.e?enDemo(x.e):(x.act?.eng||x.act?.clin)===dc));for(let i=G.length-1;i>=0;i--)if(!G[i].items.length)G.splice(i,1)}
   G.sort((a,b)=>a.info-b.info);const flat=G.flatMap(g=>g.items),todo=G.filter(g=>!g.info).flatMap(g=>g.items);return{G,flat,n:todo.length,late:todo.filter(x=>x.late).length}}
 const tasks=()=>tasksFor(curRole());
 function taskCard(x,i){const d=x.days>0?`<span class="pill ${x.late?'p-bad':'p-mut'}">${x.late?'Va tarde · ':''}${x.days} día${x.days===1?'':'s'}${x.meta&&x.late?`, debían ser ${x.meta}`:''}</span>`:(x.late?'<span class="pill p-bad">Va tarde</span>':'');
   return `<div class="tk ${x.late?'late':''}"><div class="tk-m">${x.e?eqLine(x.e):`<b>${esc(x.title)}</b><div class="note">${esc(x.sub||'')}</div>`}</div><div class="tk-w">${esc(x.what)}${x.extra?` · <b>${esc(x.extra)}</b>`:''}<div class="tk-d">${d}</div></div><button class="btn p" data-tk="${i}">${esc(x.btn)}</button></div>`}
 /* Demo en vivo: deja un equipo listo para seguirlo en todos los perfiles, del diagnóstico a la entrega. */
 function demoEq(){const id=S.demoEq;return id?S.items.find(e=>e.ID_ACTIVO===id)||null:null}
-function prepDemo(){const g=engList().find(x=>x.clinicas.length&&x.nombre)||engList()[0];if(!g){toast('Primero asigna clínicas a un ingeniero en Reglas');return}
-  const pool=S.items.filter(e=>g.clinicas.includes(e.CLINICA)&&/CPU|ESCRITORIO|LAPTOP|PC/i.test(e.TIPO_EQUIPO||'CPU'));
-  const e=demoEq()&&g.clinicas.includes(demoEq().CLINICA)?demoEq():(pool.find(e=>!e.p&&baseSt(e)==='VENCIDO')||pool.find(e=>!e.p)||pool[0]);if(!e){toast('No encontré un equipo en las clínicas de '+g.nombre);return}
+function prepDemo(){const dc=S.demoClin,g=dc?engList().find(x=>x.clinicas.includes(dc)):engList().find(x=>x.clinicas.length&&x.nombre)||engList()[0];if(!g){toast(dc?'La clínica del demo no tiene ingeniero: asígnala en Reglas › Ingenieros':'Primero asigna clínicas a un ingeniero en Reglas');return}
+  const pool=S.items.filter(e=>(dc?e.CLINICA===dc:g.clinicas.includes(e.CLINICA))&&/CPU|ESCRITORIO|LAPTOP|PC/i.test(e.TIPO_EQUIPO||'CPU'));
+  const e=demoEq()&&(dc?demoEq().CLINICA===dc:g.clinicas.includes(demoEq().CLINICA))?demoEq():(pool.find(e=>!e.p&&baseSt(e)==='VENCIDO')||pool.find(e=>!e.p)||pool[0]);if(!e){toast('No encontré un equipo en las clínicas de '+g.nombre);return}
   ['dx','price','pub','buyer','pay','fac','destD'].forEach(k=>e[k]=null);['buyerId','sale','cita','survey','rounds','don','auc','sal'].forEach(k=>delete e[k]);
   e.hist=[];e.p='CONFIRMADO';H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');
   S.reqs=S.reqs.filter(r=>r.eq!==e._i);S.demoEq=e.ID_ACTIVO;
   const u=cuentaPrueba();if(u){u.ciudad=e.MUNICIPIO;u.clinica=''}
   save();render();toast('Equipo del demo listo: '+e.ID_ACTIVO)}
+/* Demo: llena el Bazar de las ciudades con más clínicas con equipos de ejemplo (sin correos). No toca la clínica del demo. */
+function bazarEjemplos(){const dc=S.demoClin||demoEq()?.CLINICA,cnt={};S.items.forEach(e=>{const m=String(e.MUNICIPIO||'').trim();if(m)(cnt[m]??=new Set()).add(e.CLINICA)});
+  const cities=Object.keys(cnt).sort((a,b)=>cnt[b].size-cnt[a].size||a.localeCompare(b)).slice(0,8);let n=0;MUTE++;
+  try{cities.forEach((city,ci)=>{const has=S.items.filter(e=>enVenta(e)&&String(e.MUNICIPIO||'').trim()===city).length;
+    const cand=S.items.filter(e=>!e.p&&String(e.MUNICIPIO||'').trim()===city&&e.CLINICA!==dc&&e.ID_ACTIVO!==S.demoEq&&baseSt(e)!=='VIGENTE').sort((a,b)=>due(a)<due(b)?-1:1);
+    cand.slice(0,Math.max(0,6-has)).forEach((e,i)=>{const keep=S.today;S.today=addD(keep,-[0,1,2,3,9,11][i%6]);
+      const dx={...DEFDX,acc:[...ACC_OF(tipo(e))],foto:FOTO_EJ,estetica:['A','A','B','A','B','C'][i%6]};e.dx=dx;e.price={...priceCalc(e,dx)};e.price.aut=Math.round(e.price.sug);
+      H(e,'Reemplazo confirmado: equipos nuevos recibidos en clínica','SIS');H(e,`Diagnóstico registrado · destino venta · sugerido ${money(e.price.sug)}`,'SIS');e.p='PUBLICADO';e.pub=S.today;H(e,'Precio autorizado por Activo Fijo y publicado en el Bazar de CICLO','AF');
+      if(i%6===4){S.today=addD(S.today,7);e.price.aut=r50(e.price.aut*.8);e.price.adj=true;e.pub=S.today;e.rounds=1;H(e,`Sin venta en 7 días · ronda 1: Activo Fijo bajó el precio 20 % (${money(e.price.aut)})`,'AF')}
+      if(i%6===5&&ci<3){S.today=addD(S.today,9);e.rounds=2;startAuction(e,e.price.aut*.8*C().subastaMin)}
+      S.today=keep;n++})})}finally{MUTE--}
+  save();render();toast(n?`Listo: ${n} equipos de ejemplo en el Bazar de ${cities.length} ciudades`:'El Bazar de cada ciudad ya tiene equipos de ejemplo')}
+const presenta=()=>!!S.presenta&&!!(demoEq()||S.demoClin);
+const enDemo=e=>!!e&&(e.ID_ACTIVO===S.demoEq);
 function comoPerfil(k){const e=demoEq();S.dxId=null;
   if(k==='ing'){const g=e&&engOf(e)||engList()[0];if(g)setRole('ing',g.id);else setRole('admin');if(e){S.engClinic=e.CLINICA;go('ingeniero')}}
   else if(k==='com'){const u=cuentaPrueba();if(u&&e){u.ciudad=e.MUNICIPIO}if(u)setSes(u.id);setRole('com');go('bazar')}
@@ -1432,8 +1447,11 @@ function comoPerfil(k){const e=demoEq();S.dxId=null;
 function demoLinks(){const base=(GAS&&window.A360_URL)||location.href.split('?')[0].split('#')[0];
   return [['ing','Ingeniero'],['af','Activo Fijo'],['com','Comprador'],['ingr','Ingresos'],['fac','Facturación'],['admin','Administrador']].map(([k,t])=>`<a class="btn sm" style="text-decoration:none;color:inherit" href="${esc(base+'?como='+k)}" target="_blank" rel="noopener" data-como="${k}">${t} ↗</a>`).join('')}
 function demoCard(){const e=demoEq(),g=e&&engOf(e);
-  return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: perfil <b>${esc(g?tCase(g.clinicas.join(' y ')):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(String(e.MUNICIPIO||'').trim()))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
-  <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div>${e?`<p class="note" style="margin:12px 0 6px">Abre una pestaña por perfil (cada botón abre una nueva, ya en su perfil):</p><div class="row" style="gap:6px;flex-wrap:wrap">${demoLinks()}</div>`:''}</div>`}
+  return `<div class="card" style="margin-bottom:14px"><div class="row"><div style="flex:1 1 320px"><h2>Demo en vivo</h2>${e?`<p class="note" style="margin:6px 0 0"><b class="mono">${esc(e.ID_ACTIVO)}</b> · ${esc(eqName(e))} · ${esc(tCase(e.CLINICA))} · etapa: <b>${esc((FLOW.find(f=>f[1]===e.p)||[e.p||'Sin iniciar'])[0])}</b><br>Ingeniero: <b>${esc(g?tCase(g.nombre||'Sin nombre')+' · '+engLabel(g):'Administrador › Todas las clínicas')}</b> · Comprador: <b class="mono">${esc(PRUEBA.email)}</b> (ya está en ${esc(tCase(String(e.MUNICIPIO||'').trim()))})</p>`:'<p class="note" style="margin:6px 0 0">Deja un equipo listo para diagnosticar y síguelo en cada perfil, con una pestaña por área.</p>'}</div>
+  <button class="btn p" id="prepDemo">${e?'Reiniciar equipo del demo':'Preparar equipo del demo'}</button></div>
+   <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:12px;align-items:flex-end"><div class="fld" style="min-width:260px"><label for="demoClin">Clínica del demo</label><select id="demoClin"><option value="">La del primer ingeniero</option>${[...new Set(S.items.map(x=>x.CLINICA))].sort().map(c=>`<option value="${esc(c)}" ${c===S.demoClin?'selected':''}>${esc(tCase(c))}${engList().some(g=>g.clinicas.includes(c))?'':' · sin ingeniero'}</option>`).join('')}</select></div>
+   <label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="presenta" ${S.presenta?'checked':''}> Modo presentación: avisos y pendientes solo del equipo del demo</label>
+   <button class="btn sm" id="bzEj">Cargar equipos de ejemplo en el Bazar</button></div>${e?`<p class="note" style="margin:12px 0 6px">Abre una pestaña por perfil (cada botón abre una nueva, ya en su perfil):</p><div class="row" style="gap:6px;flex-wrap:wrap">${demoLinks()}</div>`:''}</div>`}
 VIEWS.pend=()=>{const r=curRole();
   if(r==='admin'){const L=[['ing',true],['af'],['ingr'],['fac'],['fis']].map(([k,all])=>({k,t:tasksFor(k,all)}));
     return `<div><h1>Mis pendientes</h1><p class="sub">Como administrador ves el resumen de todas las áreas. Para trabajar un pendiente, entra como el área que lo resuelve.</p></div>
@@ -1444,7 +1462,10 @@ VIEWS.pend=()=>{const r=curRole();
   return `<div><h1>Mis pendientes</h1><p class="sub">${esc(who)} · ${T.n?`Tienes ${T.n} pendiente${T.n===1?'':'s'}${T.late?`; ${T.late} va${T.late===1?'':'n'} tarde`:''}.`:'No tienes pendientes.'}</p></div>
   ${T.flat.length?T.G.map(g=>`<section class="tkg"><h2>${esc(g.t)} <span class="cnt">${g.items.length}</span>${g.info?'<span class="note" style="font-weight:400">Aviso, no cuenta como pendiente</span>':''}</h2>${g.items.map(x=>taskCard(x,i++)).join('')}</section>`).join(''):`<div class="card"><p style="margin:0">Todo al día. Puedes revisar el estado de cualquier equipo en <a href="#" data-v="${NAVS[r][1]?.[0]||'inventario'}">Equipos</a>.</p></div>`}
   ${done.length?`<details class="card tk-done"><summary>Ya resolví · últimos ${done.length}</summary>${done.map(q=>`<div class="tk-r" data-eq="${q.eq}"><span>${eqLine(S.items[q.eq])}</span><span class="note">${esc(RT[q.type].n)} · ${esc(q.state)} · ${esc(q.res||'')}</span></div>`).join('')}</details>`:''}`};
-after.pend=()=>{const pd=$('#prepDemo');if(pd)pd.onclick=()=>confirmBox(demoEq()?'Vuelve a poner el equipo del demo al inicio (por diagnosticar) y borra su venta.':'Prepara un equipo por diagnosticar para el demo y deja la cuenta de prueba en su ciudad.','Sí, preparar',prepDemo);$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));const ac=$('#allClin');if(ac)ac.onclick=()=>{S.role='admin';S.asEng=null;S.engClinic=null;go('ingeniero')};
+after.pend=()=>{const dcs=$('#demoClin');if(dcs)dcs.onchange=()=>{S.demoClin=dcs.value||null;save();render();toast(S.demoClin?'Clínica del demo: '+tCase(S.demoClin)+'. Ahora da clic en Preparar equipo del demo':'Se usará la clínica del primer ingeniero')};
+  const pr=$('#presenta');if(pr)pr.onchange=()=>{S.presenta=pr.checked;save();render();toast(S.presenta?'Modo presentación encendido':'Modo presentación apagado')};
+  const bz=$('#bzEj');if(bz)bz.onclick=()=>confirmBox('Publica en el Bazar equipos de ejemplo (hasta 6 por ciudad, en las 8 ciudades con más clínicas). No manda correos ni toca la clínica del demo.','Sí, cargar',bazarEjemplos);
+  const pd=$('#prepDemo');if(pd)pd.onclick=()=>confirmBox(demoEq()?'Vuelve a poner el equipo del demo al inicio (por diagnosticar) y borra su venta.':'Prepara un equipo por diagnosticar para el demo y deja la cuenta de prueba en su ciudad.','Sí, preparar',prepDemo);$$('[data-as]').forEach(b=>b.onclick=()=>b.dataset.as==='ing'?setRole('ing',engList()[0]?.id):setRole(b.dataset.as));const ac=$('#allClin');if(ac)ac.onclick=()=>{S.role='admin';S.asEng=null;S.engClinic=null;go('ingeniero')};
   const F=curRole()==='admin'?[]:tasks().flat;
   $$('[data-tk]').forEach(b=>b.onclick=()=>{const a=F[+b.dataset.tk].act;if(a.req){openReq(a.req);return}if(a.reu!=null){fReuso(S.items[a.reu]);return}if(a.don!=null){fDonEnt(S.items[a.don]);return}if(a.rec!=null){fRecoleccion(S.items[a.rec]);return}if(a.cert!=null){fCert(S.items[a.cert]);return}if(a.eq!=null){openEq(a.eq);return}if(a.del!=null){openDelivery(a.del);return}if(a.clin){openClinic(a.clin);return}
     if(a.dx!=null){S.engClinic=S.items[a.dx].CLINICA;S.dxId=a.dx;if(S.dxDraft?.id!==a.dx)S.dxDraft=null;go('ingeniero');$('.dxc')?.scrollIntoView({block:'start'});return}
@@ -2661,7 +2682,7 @@ document.addEventListener('click',ev=>{const a=ev.target.closest&&ev.target.clos
 let QRY=String(window.A360_PARAMS||location.search.slice(1)||'');
 try{const c=JSON.parse(localStorage.getItem('ciclo-como')||'null');if(c&&Date.now()-c.t<15000){localStorage.removeItem('ciclo-como');if(!QRY)QRY='como='+c.k}}catch(x){}if(/(^|&)(abrir|confirmar|compras|vista|perfil|como)=/.test(QRY)){if(GAS)SYNC.q=QRY;else setTimeout(()=>runAct(QRY),150)}
 if(GAS&&!window.A360_FEED)estadoInit();syncBadge();
-if(GAS)google.script.run.withSuccessHandler(r=>{if(!r)return;if(r.rows&&r.rows.length){S.engs=r.rows.map(x=>({id:String(x[0]),nombre:String(x[1]),correo:String(x[2]),clinicas:String(x[3]).split('|').map(s=>s.trim()).filter(Boolean)}));S.engsV=2}
+if(GAS)google.script.run.withSuccessHandler(r=>{if(!r)return;if(r.rows&&r.rows.length){S.engs=r.rows.map(x=>({id:String(x[0]),nombre:String(x[1]),correo:String(x[2]),clinicas:String(x[3]).split('|').map(s=>s.trim()).filter(Boolean)}));S.engsV=3}
   const m=String(r.email||'').toLowerCase(),g=m&&engList().find(x=>String(x.correo).toLowerCase()===m);if(g){S.role='ing';S.asEng=g.id}save();render()}).getIngenieros();
 if(GAS&&window.A360_FEED){syncFeed(false);setInterval(()=>syncFeed(false),Math.max(1,+window.A360_POLL||5)*60000);addEventListener('focus',()=>syncFeed(false))}
 
