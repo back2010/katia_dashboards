@@ -227,7 +227,7 @@ function curTheme(){return document.documentElement.dataset.theme||(sysDark()?'d
 function paintThm(){const d=curTheme()==='dark';$('#thm').innerHTML=d?'<span aria-hidden="true">☀</span><span class="thm-t"> Modo claro</span>':'<span aria-hidden="true">☾</span><span class="thm-t"> Modo oscuro</span>';$('#thm').title=d?'Modo claro':'Modo oscuro'}
 try{const t=localStorage.getItem(THK);if(t)document.documentElement.dataset.theme=t}catch(e){}
 $('#thm').onclick=()=>{const n=curTheme()==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem(THK,n)}catch(e){}paintThm()};paintThm();
-$('#d1').onclick=()=>{admT(false);tick(1)};$('#d30').onclick=()=>{admT(false);tick(30)};
+$('#d1').onclick=()=>{admT(false);tick(1,true)};$('#alprev').onclick=()=>{admT(false);const r=avisoPreventivo({real:true,forzar:true});save();render();toast(r.eq?`Alerta preventiva enviada a ${r.ing} ingeniero${r.ing>1?'s':''} (${r.eq} equipo${r.eq>1?'s':''})`:'No hay equipos por cumplir su vida útil sin alerta enviada')};$('#d30').onclick=()=>{admT(false);tick(30)};
 $('#reset').onclick=()=>{admT(false);init(true);save();render();toast('Datos restablecidos')};
 $('#sim').onclick=()=>{admT(false);if(simulate()){render();toast('Ventas de ejemplo agregadas sobre el inventario')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
