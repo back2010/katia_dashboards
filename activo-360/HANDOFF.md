@@ -163,3 +163,10 @@ Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su
 - Reglas › Correos: correo de Sistemas (respaldo) y casilla para mandar todos los avisos de ingenieros ahí (demo); cuenta para depósitos editable (banco, titular, CLABE).
 - Botones de ejemplo: "Usar comprobante de ejemplo" (comprador) y "Usar factura de ejemplo" (Facturación) generan una imagen con los datos de la venta.
 - Solicitud de factura: al confirmar Ingresos el depósito, CICLO llena el "Formato solicitud de factura" (mismos campos que el Excel de Facturación: empresa, forma 03, PUE, S01, público en general, régimen 616, RFC genérico, CP, clínica, concepto con NS, clave SAT por tipo, # activo, precio sin IVA, IVA, total y observaciones), lo guarda como .xlsx y lo manda adjunto en el correo a Facturación. Empresa y CP se configuran en Reglas › Correos de notificación. El ejemplo real que mandó Katia NO está en el repo (trae datos personales).
+
+## Alerta preventiva al ingeniero y "Emitir CFDI" (dic 2026)
+- Causa del correo que no llegaba: la alerta preventiva solo se generaba en "Cierre del día", que corre en silencio (quedaba como "Simulado"), y los ingenieros del demo tienen correos @demo, que nunca se envían.
+- Ahora: si el correo del ingeniero es de ejemplo o falta, se usa el correo de respaldo de Sistemas (Reglas › Correos de notificación). Vale para la alerta y para "Agendar entrega".
+- "Ejecutar cierre del día" sí envía la alerta preventiva real. Nuevo botón en Administración: "Enviar alertas preventivas ahora" (reenvía las que solo quedaron simuladas).
+- El correo de alerta lista los equipos (activo, modelo, clínica), hasta 15.
+- Textos: la solicitud de Facturación se llama "Emitir CFDI" y el botón del correo "Adjuntar el CFDI".
