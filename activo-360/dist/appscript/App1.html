@@ -281,7 +281,8 @@ function reqCard(r,e,rec,who){const t=RT[r.type],A=`abrir=${r.id}`,reu=e.sal?.ti
   const acc={PRECIO:[{t:'Rechazar o cambiar',a:A,k:'no'},{t:`Autorizar ${money(e.price?.aut)}`,a:A+'&r=ap'}],
     VB:[{t:'Tengo una duda',a:A,k:'no'},{t:reu?'Aprobar reutilización':'Aprobar destrucción',a:A+'&r=ap'}],
     DEPOSITO:[{t:'No lo encuentro',a:A+'&r=no',k:'no'},{t:'Sí, lo recibí',a:A+'&r=ap'}],
-    SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}]}[r.type];
+    SALIDA:[{t:'Revisar en CICLO',a:A,k:'no'},{t:'Autorizar salida',a:A+'&r=ap'}],
+    REVFIS:[{t:'Tengo observaciones',a:A,k:'no'},{t:'Sin observaciones',a:A+'&r=ap'}]}[r.type];
   const adj=r.type==='DEPOSITO'?[e.pay?.fileId]:r.type==='SALIDA'?[e.facId,e.pay?.fileId]:r.type==='FACTURA'?[e.solFacId]:[];
   const nota={FACTURA:'El formato de solicitud de factura viene adjunto en Excel. Cuando emitas el CFDI, adjúntalo en CICLO: se envía a Activo Fijo para que autorice la salida.',AGENDA:'Activo Fijo ya autorizó la salida. Elige la fecha y hora de entrega con el comprador.',DECISION:'Para esta necesitas elegir qué sigue con el equipo.',DONFACT:'Para esta necesitas adjuntar los documentos.',REVFIS:'Para esta necesitas revisar la factura de la donataria.'}[r.type];
   return {titulo:rec?'Recordatorio de solicitud':'Nueva solicitud',hola:`Hola, ${who}. ${rec?'Esta solicitud sigue pendiente de tu respuesta':'Tienes una solicitud nueva'}: ${t.d}.`,
