@@ -174,3 +174,9 @@ Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su
 ## Revisión fiscal desde el correo (dic 2026)
 - Jurídico (Fiscal) responde la revisión de la factura de donación desde el correo: "Sin observaciones" la cierra con un clic (`mailAct`, tipo REVFIS); "Tengo observaciones" abre CICLO.
 - La pantalla de confirmación tras aprobar desde el correo (`doneBox`) pregunta "¿Quieres ver el detalle de esta solicitud?" con el botón "Entrar a CICLO".
+
+## Demo para recorrer las áreas (dic 2026)
+- **Ingenieros de ejemplo por región:** `engList` (v3) reparte las 50 clínicas por división y zona, de 4 a 6 por ingeniero (10 ingenieros). Solo se regenera si los ingenieros guardados son los de ejemplo (`engsAuto`: ids `ACC-n` y correo `@demo.`); los que vienen de la pestaña Ingenieros de la hoja no se tocan.
+- **Clínica del demo** (`S.demoClin`, compartido): selector en Mis pendientes › Demo en vivo. "Preparar equipo del demo" toma el equipo de esa clínica y a su ingeniero.
+- **Modo presentación** (`S.presenta`, compartido): la campana y los pendientes solo muestran el equipo del demo y la alerta de su clínica (`presenta()`, filtro en `alerts` y `tasksFor`). El panel no cambia.
+- **Equipos de ejemplo en el Bazar** (`bazarEjemplos`): hasta 6 publicados por ciudad en las 8 ciudades con más clínicas (uno con precio rebajado y, en 3 ciudades, uno en subasta). Sin correos; no toca la clínica del demo.
