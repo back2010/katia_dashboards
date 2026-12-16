@@ -180,3 +180,8 @@ Si un archivo quedó cortado al pegarlo, la página muestra un aviso rojo con su
 - **Clínica del demo** (`S.demoClin`, compartido): selector en Mis pendientes › Demo en vivo. "Preparar equipo del demo" toma el equipo de esa clínica y a su ingeniero.
 - **Modo presentación** (`S.presenta`, compartido): la campana y los pendientes solo muestran el equipo del demo y la alerta de su clínica (`presenta()`, filtro en `alerts` y `tasksFor`). El panel no cambia.
 - **Equipos de ejemplo en el Bazar** (`bazarEjemplos`): hasta 6 publicados por ciudad en las 8 ciudades con más clínicas (uno con precio rebajado y, en 3 ciudades, uno en subasta). Sin correos; no toca la clínica del demo.
+
+## Alerta preventiva a un mes (dic 2026)
+- `ALERTA_DIAS=30` (antes 90): `baseSt`, `soon` y la alerta preventiva por correo usan un mes antes de que el equipo cumpla 5 años. Un solo correo por ingeniero con todos sus equipos.
+- Textos de KPIs, banner y correo dicen "un mes"; la exportación usa la columna `ALERTA_1M`.
+- El módulo de inventario TI (asignaciones a colaboradores, `tiSoon`) sigue en 90 días: es otro proceso.

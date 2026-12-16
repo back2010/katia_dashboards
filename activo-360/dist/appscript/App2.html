@@ -12,10 +12,10 @@ VIEWS.inventario=()=>{
   <div class="grid g4">
    <div class="card kpi"><div class="l">Equipos vigentes</div><div class="v">${S.items.length.toLocaleString('es-MX')}</div><div class="s">ACTIVO, RESGUARDO y PLAN DE RENOVACIÓN</div></div>
    <div class="card kpi"><div class="l">Plan de renovación / enviado a CSI</div><div class="v">${S.items.filter(e=>e.AS_ESTATUS==='PLAN DE RENOVACION / ENVIADO A CSI').length}</div><div class="s">Entran directo a diagnóstico del ingeniero</div></div>
-   <div class="card kpi"><div class="l">Cumplen 5 años en ≤3 meses</div><div class="v">${S.items.filter(e=>!e.p&&soon(e)).length}</div><div class="s">Regla: INSTALACION + 5 años</div></div>
+   <div class="card kpi"><div class="l">Cumplen 5 años en ≤1 mes</div><div class="v">${S.items.filter(e=>!e.p&&soon(e)).length}</div><div class="s">Regla: INSTALACION + 5 años</div></div>
    <div class="card kpi"><div class="l">Históricos (antes de CICLO)</div><div class="v">${(S.prev||[]).length}</div><div class="s">${Object.entries(cPrev).map(([k,v])=>v+' '+k.toLowerCase()).join(' · ')||'—'}</div></div>
   </div>
-  <div class="card row" style="gap:10px;flex-wrap:wrap"><div style="flex:1 1 320px"><b>Fuente: inventario de Sistemas (AppSheet)</b><div class="note">${GAS?`CICLO lee la hoja con el formato de AppSheet al abrir, al volver a la pestaña y cada ${+window.A360_POLL||5} minutos; de ahí salen las alertas preventivas.`:'Al publicarlo, CICLO lee la hoja con el formato de AppSheet y de ahí salen las alertas preventivas.'} Última actualización: ${esc((S.feedLog||[])[0]?.t?.split(' · ').pop()||'—')}. Vida útil: fecha de compra + 5 años, con alerta 3 meses antes.</div></div>
+  <div class="card row" style="gap:10px;flex-wrap:wrap"><div style="flex:1 1 320px"><b>Fuente: inventario de Sistemas (AppSheet)</b><div class="note">${GAS?`CICLO lee la hoja con el formato de AppSheet al abrir, al volver a la pestaña y cada ${+window.A360_POLL||5} minutos; de ahí salen las alertas preventivas.`:'Al publicarlo, CICLO lee la hoja con el formato de AppSheet y de ahí salen las alertas preventivas.'} Última actualización: ${esc((S.feedLog||[])[0]?.t?.split(' · ').pop()||'—')}. Vida útil: fecha de compra + 5 años, con alerta un mes antes.</div></div>
    <div class="row" style="gap:6px;flex-wrap:wrap">${Object.entries(cAS).map(([k,v])=>`${aspill(k)}<span class="mono note">${v}</span>`).join('')}</div>${GAS?'<button class="btn sm p" id="sync">Actualizar ahora</button>':''}</div>
   <div class="card">
    <div class="row"><input type="text" id="q" placeholder="Buscar serie, modelo, área, ingeniero…" value="${esc(S.invQ)}" style="flex:1 1 200px">
@@ -96,7 +96,7 @@ VIEWS.ingeniero=()=>{
   const hrs=['9:00','10:00','11:00','12:00','13:00','16:00','17:00'];
   return `<div class="row"><div><h1>Ingeniero de Sistemas</h1><p class="sub">${esc(eng)} · alertas, diagnóstico, agenda y entrega en clínica. Los pendientes nuevos llegan por correo con el enlace a esta pantalla.</p></div><span class="sp"></span>
    <select id="ec">${clins.slice().sort((a,b)=>score(b)-score(a)||a.localeCompare(b)).map(c=>`<option value="${esc(c)}" ${c===S.engClinic?'selected':''}>${esc(c)} (${score(c)})</option>`).join('')}</select></div>
-  ${toConf.length?`<div class="banner"><div style="flex:1 1 300px"><b>Alerta preventiva.</b> ${toConf.filter(e=>baseSt(e)==='VENCIDO').length} equipos ya cumplieron su vida útil y ${toConf.filter(e=>baseSt(e)==='ALERTA').length} la cumplen en los próximos 3 meses en ${esc(S.engClinic)}. Cuando lleguen los equipos nuevos, confirma para iniciar el diagnóstico.</div><button class="btn p" id="confAll">Confirmar llegada de equipos nuevos (${toConf.length})</button></div>`:''}
+  ${toConf.length?`<div class="banner"><div style="flex:1 1 300px"><b>Alerta preventiva.</b> ${toConf.filter(e=>baseSt(e)==='VENCIDO').length} equipos ya cumplieron su vida útil y ${toConf.filter(e=>baseSt(e)==='ALERTA').length} la cumplen en el próximo mes en ${esc(S.engClinic)}. Cuando lleguen los equipos nuevos, confirma para iniciar el diagnóstico.</div><button class="btn p" id="confAll">Confirmar llegada de equipos nuevos (${toConf.length})</button></div>`:''}
   ${dx?dxForm(dx):''}
   <div class="grid g2">
    <div class="card"><h2>Por diagnosticar <span class="cnt">${toDx.length}</span></h2>
@@ -374,7 +374,7 @@ VIEWS.misequipos=()=>{const g=engCur()||engList()[0],cl=g.clinicas,its=S.items.f
   return `<div><h1>Mis equipos</h1><p class="sub">Vista de Sistemas para <b>${esc(engLabel(g))}</b>: solo los equipos y alertas de ${cl.length===1?'esta clínica':`estas ${cl.length} clínicas`}.${g.nombre?` Ingeniero a cargo hoy: ${esc(tCase(g.nombre))}.`:''} Si cambia el ingeniero, se reasigna en “Clínicas por ingeniero”.</p></div>
   <div class="grid g4">
    <div class="card kpi"><div class="l">Equipos en mis clínicas</div><div class="v">${its.length}</div><div class="s">${cl.length} clínica${cl.length>1?'s':''}</div></div>
-   <div class="card kpi"><div class="l">Cumplen 5 años en ≤3 meses</div><div class="v" style="color:var(--warn)">${n(its,al)}</div><div class="s">Programar reemplazo</div></div>
+   <div class="card kpi"><div class="l">Cumplen 5 años en ≤1 mes</div><div class="v" style="color:var(--warn)">${n(its,al)}</div><div class="s">Programar reemplazo</div></div>
    <div class="card kpi"><div class="l">Ya cumplieron 5 años</div><div class="v" style="color:var(--bad)">${n(its,ve)}</div><div class="s">Sin proceso iniciado</div></div>
    <div class="card kpi"><div class="l">Por diagnosticar · entregas</div><div class="v">${n(its,dx)} · ${n(its,en)}</div><div class="s">Tareas pendientes</div></div></div>
   <div class="eg-cl">${cl.map(c=>{const l=its.filter(e=>e.CLINICA===c);return `<div class="card eg-c"><b>${esc(c)}</b><div class="note">${l.length} equipos</div>
