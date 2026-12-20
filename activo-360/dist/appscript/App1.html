@@ -247,8 +247,8 @@ const ING=()=>!!engCur();
 const ROLES={admin:'Administrador',af:'Activo Fijo',ingr:'Ingresos',fac:'Facturación',fis:'Fiscal (Jurídico)',dir:'Dirección',com:'Comprador (colaborador)'};
 const AREA=()=>S&&S.role&&S.role!=='admin'&&S.role!=='ing'&&ROLES[S.role]?S.role:null;
 const mine=e=>{const g=engCur();return!g||g.clinicas.includes(e.CLINICA)};
-const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','inventario','salidas','panel','reuso','donacion','destruccion','seguimiento','clinicas','alertas'],
-  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','plan','viaje'],com:['bazar','compras','cuenta']};
+const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','inventario','salidas','panel','reuso','donacion','destruccion','seguimiento','clinicas','alertas','reportes'],
+  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','reportes','plan','viaje'],com:['bazar','compras','cuenta']};
 const ROLE_CAT={fac:'Facturación',fis:'Fiscal (Jurídico)',af:'Activo Fijo',ingr:'Ingresos',dir:'—',com:'—'};
 function setRole(r,id){S.role=r;S.asEng=r==='ing'?id:null;S.engClinic=null;S.dxId=null;closeDrawer();go(ROLE_V[r]?ROLE_V[r][0]:'pend')}
 function paintViewAs(){const el=$('#viewas');if(!el)return;const oculto=C().demo===false&&curRole()==='com';el.hidden=oculto;$('.viewas-l')&&($('.viewas-l').hidden=oculto);const L=engList(),v=ING()?S.asEng:AREA()?'area:'+AREA():'admin';
@@ -665,8 +665,8 @@ const legend=items=>`<div class="legend">${items.map(([c,l])=>`<span><i style="b
 /* ---------- Navegación ---------- */
 const N_PEND=['pend','Mis pendientes'],N_EQ=['inventario','Equipos'],N_SAL=['salidas','Salidas sin venta'],N_PAN=['panel','Panel'],N_REG=['reglas','Reglas'],N_VENT=['seguimiento','Ventas'];
 const NAVS={
- admin:[N_PEND,['plan','Plan anual'],N_EQ,['bazar','Bazar'],N_SAL,N_PAN,N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
- ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['plan','Plan anual'],['viaje','Viaje del usuario']],
+ admin:[N_PEND,['plan','Plan anual'],N_EQ,['bazar','Bazar'],N_SAL,N_PAN,['reportes','Reportes'],N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
+ ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN,['reportes','Reportes']],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['reportes','Reportes'],['plan','Plan anual'],['viaje','Viaje del usuario']],
  com:[['bazar','Bazar'],['compras','Mis compras'],['cuenta','Mi cuenta']]};
 /* pantallas de trabajo que no están en el menú: a qué entrada pertenecen */
 const PARENT={ingeniero:'pend',facturacion:'pend',fiscal:'pend',alertas:'pend',reuso:'salidas',donacion:'salidas',destruccion:'salidas',config:'reglas',ingenieros:'reglas',correosCfg:'reglas',cuentas:'reglas',clinicas:'inventario',seguimiento:'inventario'};
