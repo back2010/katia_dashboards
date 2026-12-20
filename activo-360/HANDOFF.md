@@ -30,6 +30,14 @@ Lo que sigue en este archivo es el detalle; si algo de abajo contradice este res
 
 **Claves internas que NO se renombran** (si cambian, se pierde lo guardado y las contraseñas): `cicla-v1`, `cicla-sesion`, `cicla-viendo`, sal `cicla|`, cachés `cicla_*`, propiedad `CICLA_EST_V`. Cuenta de prueba: `prueba@ciclo.mx` / `ciclo2026`.
 
+## Reportes (20 dic 2026)
+
+Pantalla `VIEWS.reportes` (menú de Administrador, Activo Fijo y Dirección), en `/* REPORTES (formato de Activo Fijo) */` de `app.js`.
+- **Lo que dicen los reportes de Activo Fijo:** constante `HIST` con totales reales agregados de equipo de cómputo (CPU, laptop, monitor), sin nombres, series ni números de activo. 2026: 162 vendidos ($108,012) y 317 destruidos (154 CPU, 3 laptops, 160 monitores). 2025: 134 vendidos ($87,289) y 449 destruidos. 72 bajas de destrucción pendientes desde feb–mar 2025 (20 son CPU o monitor). Katia autorizó publicar estos totales.
+- **¿Cuánto se pudo recuperar con CICLO?** destruidos × % que servía × % que se vende × precio. Editable en `C().hist` (`histCfg`): 50 %, 70 %, CPU $775 (precio de colaborador), monitor $580 y laptop $3,447 (promedios reales). 2026 ≈ $77,900; 2025 ≈ $110,400. El 50 % es supuesto: ningún reporte registra si el equipo encendía.
+- **Descargas con datos del demo:** `exportVentas` (25 columnas del reporte de Activo Fijo + hojas por año, mes, tipo, comprador y clínica) y `exportBajas` (formato BAJAS AF, BAJAS PENDIENTES con días esperando, Indicadores). Fechas dd/mm/aaaa; NO. DIARIO y asiento quedan vacíos para Contabilidad; números de activo de prueba `EQCOMP000…`.
+- Para la presentación: la fila "venta de 200 equipos al año $108,500" casi coincide con lo ya vendido en 2026 sin CICLO; conviene presentarla como validación, no como ganancia nueva.
+
 ## Cambio a CICLO (dic 2026)
 
 CICLO = **Control Integral de Cómputo y Logística Operativa**. Problema que resuelve: *¿cómo evitar la acumulación de equipo de cómputo de retiro inmediato y asegurar su disposición final oportuna (donación, venta o destrucción)?*
