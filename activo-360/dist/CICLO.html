@@ -951,8 +951,8 @@ const ING=()=>!!engCur();
 const ROLES={admin:'Administrador',af:'Activo Fijo',ingr:'Ingresos',fac:'Facturación',fis:'Fiscal (Jurídico)',dir:'Dirección',com:'Comprador (colaborador)'};
 const AREA=()=>S&&S.role&&S.role!=='admin'&&S.role!=='ing'&&ROLES[S.role]?S.role:null;
 const mine=e=>{const g=engCur();return!g||g.clinicas.includes(e.CLINICA)};
-const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','inventario','salidas','panel','reuso','donacion','destruccion','seguimiento','clinicas','alertas'],
-  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','plan','viaje'],com:['bazar','compras','cuenta']};
+const ROLE_V={ing:['pend','misequipos','ingeniero','alertas'],af:['pend','inventario','salidas','panel','reuso','donacion','destruccion','seguimiento','clinicas','alertas','reportes'],
+  ingr:['pend','seguimiento','alertas'],fac:['pend','facturacion','seguimiento','alertas'],fis:['pend','fiscal','donacion','alertas'],dir:['panel','reportes','plan','viaje'],com:['bazar','compras','cuenta']};
 const ROLE_CAT={fac:'Facturación',fis:'Fiscal (Jurídico)',af:'Activo Fijo',ingr:'Ingresos',dir:'—',com:'—'};
 function setRole(r,id){S.role=r;S.asEng=r==='ing'?id:null;S.engClinic=null;S.dxId=null;closeDrawer();go(ROLE_V[r]?ROLE_V[r][0]:'pend')}
 function paintViewAs(){const el=$('#viewas');if(!el)return;const oculto=C().demo===false&&curRole()==='com';el.hidden=oculto;$('.viewas-l')&&($('.viewas-l').hidden=oculto);const L=engList(),v=ING()?S.asEng:AREA()?'area:'+AREA():'admin';
@@ -1369,8 +1369,8 @@ const legend=items=>`<div class="legend">${items.map(([c,l])=>`<span><i style="b
 /* ---------- Navegación ---------- */
 const N_PEND=['pend','Mis pendientes'],N_EQ=['inventario','Equipos'],N_SAL=['salidas','Salidas sin venta'],N_PAN=['panel','Panel'],N_REG=['reglas','Reglas'],N_VENT=['seguimiento','Ventas'];
 const NAVS={
- admin:[N_PEND,['plan','Plan anual'],N_EQ,['bazar','Bazar'],N_SAL,N_PAN,N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
- ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['plan','Plan anual'],['viaje','Viaje del usuario']],
+ admin:[N_PEND,['plan','Plan anual'],N_EQ,['bazar','Bazar'],N_SAL,N_PAN,['reportes','Reportes'],N_REG,['viaje','Viaje del usuario'],['correos','Correos']],
+ ing:[N_PEND,['misequipos','Equipos']],af:[N_PEND,N_EQ,N_SAL,N_PAN,['reportes','Reportes']],ingr:[N_PEND,N_VENT],fac:[N_PEND,N_VENT],fis:[N_PEND,['donacion','Donaciones']],dir:[N_PAN,['reportes','Reportes'],['plan','Plan anual'],['viaje','Viaje del usuario']],
  com:[['bazar','Bazar'],['compras','Mis compras'],['cuenta','Mi cuenta']]};
 /* pantallas de trabajo que no están en el menú: a qué entrada pertenecen */
 const PARENT={ingeniero:'pend',facturacion:'pend',fiscal:'pend',alertas:'pend',reuso:'salidas',donacion:'salidas',destruccion:'salidas',config:'reglas',ingenieros:'reglas',correosCfg:'reglas',cuentas:'reglas',clinicas:'inventario',seguimiento:'inventario'};
@@ -1697,6 +1697,101 @@ function roiCard(){const r=roiCfg(),v=r.venta/100,a=r.eq*v*r.precio,b=r.eq*v*r.h
     ${row('Equipos de bodega (una vez)',ini,`${Math.round(r.stock*v)} equipos × ${money(r.precio)}`)}<div class="roi-r tot"><span>Primer año</span><b>${money(y1)}</b></div><div class="roi-r tot"><span>Cada año después</span><b>${money(tot)}</b></div><div class="roi-r tot"><span>Se recupera la inversión en</span><b>${meses?Math.ceil(meses)+' meses':'—'}</b></div></div>
    ${sold.length?`<p class="note" style="margin-top:8px">Ventas del demo: ${sold.length} equipos · se recuperaron ${money(rec)}.</p>`:''}</details>`}
 after.panel=()=>{const rb=$('#roibox');rb&&(rb.ontoggle=()=>{S.roiOpen=rb.open});$$('[data-roi]').forEach(i=>i.onchange=()=>{const v=+i.value;if(!(v>=0)){toast('Valor no válido');render();return}(C().roi??={})[i.dataset.roi]=v;S.roiOpen=true;save();render()});bindAlerts(alerts());const m=$('#panmore');m&&(m.ontoggle=()=>{S.panMore=m.open;save()})};
+
+/* ================= REPORTES (formato de Activo Fijo) ================= */
+/* Totales reales de los reportes de Activo Fijo (ventas de activo y bitácora de bajas), sin nombres, series ni números de activo.
+   Solo equipo de cómputo que se puede vender: CPU (incluye mini PC), laptop y monitor. */
+const HIST={anios:{
+  2024:{v:{CPU:[53,26738],Laptop:[59,62808],Monitor:[0,0]},d:null,act:[1335,441464]},
+  2025:{v:{CPU:[127,63522],Laptop:[7,23767],Monitor:[0,0]},d:{CPU:267,Laptop:1,Monitor:181},act:[889,443656]},
+  2026:{v:{CPU:[147,73500],Laptop:[9,31024],Monitor:[6,3488]},d:{CPU:154,Laptop:3,Monitor:160},act:[884,559565]}},
+  pend:{n:72,comp:20,desde:'febrero',hasta:'marzo de 2025',meses:21}};
+const HT=['CPU','Laptop','Monitor'];
+function histCfg(){const R=C().hist||{};return{anio:R.anio??2026,sirve:R.sirve??50,venta:R.venta??70,CPU:R.CPU??775,Laptop:R.Laptop??3447,Monitor:R.Monitor??580}}
+function histCalc(){const h=histCfg(),Y=HIST.anios[h.anio]||HIST.anios[2026],d=Y.d||{CPU:0,Laptop:0,Monitor:0},f=h.sirve/100*h.venta/100;
+  const rows=HT.map(t=>({t,des:d[t],sirve:Math.round(d[t]*h.sirve/100),venta:Math.round(d[t]*f),p:h[t],rec:d[t]*f*h[t]}));
+  const vend=sum(HT,t=>Y.v[t][0]),vendM=sum(HT,t=>Y.v[t][1]),des=sum(HT,t=>d[t]);
+  return{h,Y,rows,vend,vendM,des,rec:sum(rows,r=>r.rec),nVenta:sum(rows,r=>r.venta)}}
+/* filas de ejemplo que genera CICLO con su propio proceso (datos del demo) */
+const numAF=e=>'EQCOMP'+String(e._i+1).padStart(7,'0');
+const ventaD=e=>e.pay?.date||e.sale?.start||'';
+const salidaD=e=>SOLD.includes(e.p)?ventaD(e):DON.includes(e.p)?(e.don?.d||e.don?.fecha||''):e.destD||'';
+const edadSal=e=>{const a=e.FECHA_ADQUISICION,b=salidaD(e);return a&&b?diff(a,b)/365.25:null};
+const certOf=e=>e.sal?.folio||(e.hist||[]).map(h=>(h.t.match(/certificado (CERT-\d+)/)||[])[1]).find(Boolean)||'';
+function repVentas(){return S.items.filter(e=>SOLD.includes(e.p)&&e.pay?.amount).sort((a,b)=>ventaD(a)<ventaD(b)?-1:1).map((e,i)=>{const d=ventaD(e),m=e.pay.amount,base=Math.round(m/1.16*100)/100;
+  return{'A':i+1,'Año':+d.slice(0,4),'Mes':+d.slice(5,7),'Vendedor':'Activo Fijo (CICLO)','Fecha venta':dmy(d),'Nombre Comprador':nom(e.buyer),'Clínica/CSI':e.CLINICA,'Activos vendidos':tipo(e)==='Escritorio'?'CPU':tipo(e).toUpperCase(),'Unidades':1,
+   'Motivo desuso de activo':'Cumplió su vida útil (5 años)','Marca':e.MARCA||'','Modelo':e.MODELO||'','Serie':e.NUM_SERIE||e.ID_ACTIVO,'Costo Unitario':base,'IVA':Math.round((m-base)*100)/100,'Monto Total':m,
+   'Estatus':e.p==='ENTREGADO'?'PAGADO Y ENTREGADO':'PAGADO','Num. Activo':numAF(e),'Comentarios':e.sale?.folio?'Venta en el Bazar de CICLO':'','N. Referencia pago':e.sale?.folio||'','No. De cuenta':e.pay?.cuenta||'',
+   'N° Fact':e.fac||'Pendiente','Forma de pago':'Transferencia','Registro':'CICLO','NO. DIARIO':'',_d:d}})}
+function repBajas(){return S.items.filter(e=>SOLD.includes(e.p)||DESTR.includes(e.p)||DON.includes(e.p)).map(e=>{const dest=DESTR.includes(e.p),don=DON.includes(e.p),c=certOf(e);
+  return{'NÚMERO DE ACTIVO':numAF(e),'GRUPO':'EQCOMP','FECHA DE BAJA':dmy(salidaD(e)),'MOTIVO':dest?'DESTRUCCION':don?'DONACION':'VENTA','DIARIO/ASIENTO DE BAJA':'','ALMACÉN DE LA BAJA':e.CLINICA,'SOLICITADO POR':nom(e.INGENIERO),
+   'OBSERVACIONES ADICIONALES':dest?(e.dx?.enciende==='si'?'Funcionaba · sin venta en 2 rondas':'No enciende')+(c?` · certificado ${c}`:' · falta certificado de destrucción'):don?`Donado a ${e.don?.org||''}`:`Venta ${e.sale?.folio||''} · ${e.fac||'factura pendiente'}`,
+   'REGISTRÓ':'CICLO','ESTATUS':dest&&e.p!=='DESTRUIDO'?'PENDIENTE':'CERRADA','_d':salidaD(e)}}).sort((a,b)=>a._d<b._d?-1:1)}
+const bajasPend=()=>S.items.filter(e=>DESTR.includes(e.p)&&e.p!=='DESTRUIDO');
+function repInd(){const v=S.items.filter(e=>SOLD.includes(e.p)),d=S.items.filter(e=>DESTR.includes(e.p)),dn=S.items.filter(e=>DON.includes(e.p)),sal=[...v,...d,...dn],ed=sal.map(edadSal).filter(x=>x!=null),bp=bajasPend();
+  return{v,d,dn,rec:sum(v,e=>e.pay?.amount||0),pctV:v.length/Math.max(1,v.length+d.length+dn.length),edad:ed.length?sum(ed)/ed.length:0,func:d.filter(e=>e.dx?.enciende==='si').length,bp,bpDias:bp.length?sum(bp,e=>diff(e.destD,S.today))/bp.length:0}}
+function exportVentas(){try{const R=repVentas(),wb=XLSX.utils.book_new();
+  const add=(n,rows,w)=>{const ws=Array.isArray(rows[0])?XLSX.utils.aoa_to_sheet(rows):XLSX.utils.json_to_sheet(rows.length?rows:[{Sin_datos:''}]);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+  const piv=(k,lab)=>{const o={};R.forEach(r=>{const x=o[r[k]]??=[0,0];x[0]+=r['Unidades'];x[1]+=r['Monto Total']});return[[lab,'Unidades','Monto Total'],...Object.entries(o).sort((a,b)=>b[1][1]-a[1][1]).map(([a,[u,m]])=>[a,u,m]),['Total',sum(R,r=>r['Unidades']),sum(R,r=>r['Monto Total'])]]};
+  add('Activos Vendidos',R.map(r=>{const o={...r};delete o._d;return o}),[4,6,5,18,12,24,26,14,9,26,10,22,16,12,10,12,18,15,22,16,14,22,13,9,10]);
+  const m=R.map(r=>({...r,_m:r['Año']+'-'+String(r['Mes']).padStart(2,'0')}));
+  add('Ingreso por año',piv('Año','Año'),[10,10,14]);
+  add('Ingreso por mes',(()=>{const o={};m.forEach(r=>{const x=o[r._m]??=[0,0];x[0]++;x[1]+=r['Monto Total']});return[['Mes','Unidades','Monto Total'],...Object.keys(o).sort().map(k=>[MES[+k.slice(5)-1]+' '+k.slice(0,4),...o[k]])]})(),[12,10,14]);
+  add('Ingreso por tipo de Art',piv('Activos vendidos','Activo'),[14,10,14]);
+  add('Ingreso por Comprador',piv('Nombre Comprador','Comprador'),[28,10,14]);
+  add('Ingreso por clínica',piv('Clínica/CSI','Clínica'),[30,10,14]);
+  const name=`CICLO_reporte_ventas_${S.today}.xlsx`;XLSX.writeFile(wb,name);toast('Descargando '+name)}catch(err){toast('No se pudo generar el reporte en esta vista')}}
+function exportBajas(){try{const B=repBajas(),wb=XLSX.utils.book_new(),I=repInd(),H2=histCalc();
+  const add=(n,rows,w)=>{const ws=Array.isArray(rows[0])?XLSX.utils.aoa_to_sheet(rows):XLSX.utils.json_to_sheet(rows.length?rows:[{Sin_datos:''}]);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+  const cl=r=>{const o={...r};delete o._d;delete o['ESTATUS'];return o};
+  add('BAJAS AF',B.map(cl),[18,9,12,13,22,26,22,48,10]);
+  add('BAJAS PENDIENTES',bajasPend().map(e=>({'NÚMERO DE ACTIVO':numAF(e),'FECHA DE BAJA':dmy(e.destD),'MOTIVO':'DESTRUCCION','ALMACÉN DE LA BAJA':e.CLINICA,'SOLICITADO POR':nom(e.INGENIERO),'DÍAS ESPERANDO':diff(e.destD,S.today),'FALTA':'Recolección y certificado de destrucción'})),[18,12,13,26,22,14,36]);
+  add('Indicadores',[['Indicador','Valor'],['Equipos vendidos',I.v.length],['Recuperado por venta',I.rec],['Equipos donados',I.dn.length],['Equipos destruidos',I.d.length],['Destruidos que encendían',I.func],['% vendido de lo que salió',Math.round(I.pctV*100)+' %'],
+   ['Edad promedio al salir (años)',+I.edad.toFixed(1)],['Bajas pendientes de certificado',I.bp.length],['Días promedio esperando',Math.round(I.bpDias)],[],
+   [`Reportes de Activo Fijo ${H2.h.anio} (totales reales, sin nombres)`,''],['Equipos de cómputo vendidos',H2.vend],['Monto de esas ventas',H2.vendM],['Equipos de cómputo destruidos',H2.des],
+   [`Supuesto: todavía servía`,H2.h.sirve+' %'],[`Supuesto: se vende`,H2.h.venta+' %'],['Equipos que se habrían vendido con CICLO',H2.nVenta],['Se pudo recuperar con CICLO',Math.round(H2.rec)]],[46,16]);
+  const name=`CICLO_bitacora_bajas_${S.today}.xlsx`;XLSX.writeFile(wb,name);toast('Descargando '+name)}catch(err){toast('No se pudo generar el reporte en esta vista')}}
+VIEWS.reportes=()=>{const I=repInd(),H2=histCalc(),h=H2.h,R=repVentas(),yrs=Object.keys(HIST.anios);
+  const months=[5,4,3,2,1,0].map(k=>{const d=pd(S.today);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-k);return iso(d).slice(0,7)});
+  const porMes=months.map(m=>({l:MES[+m.slice(5)-1]+' '+m.slice(0,4),v:[sum(I.v.filter(e=>ventaD(e).startsWith(m)),e=>e.pay.amount)]}));
+  const tipos=[...new Set(I.v.map(tipo))].map(t=>({l:t,v:[I.v.filter(e=>tipo(e)===t).length]}));
+  const f=(k,l,suf,step)=>`<div class="fld"><label for="h-${k}">${l}</label><input type="number" id="h-${k}" data-hist="${k}" min="0" step="${step||1}" value="${h[k]}"><span class="note">${suf}</span></div>`;
+  const pv=H2.vend/Math.max(1,H2.vend+H2.des);
+  return `<div class="row"><div><h1>Reportes</h1><p class="sub">El reporte de ventas y la bitácora de bajas con las mismas columnas que usa Activo Fijo, más los indicadores que hoy se arman a mano.</p>
+   <div class="row" style="gap:8px;margin-top:8px"><button class="btn p" data-repv>Descargar reporte de ventas</button><button class="btn" data-repb>Descargar bitácora de bajas</button></div></div></div>
+  <div class="card"><div class="row"><h2>Lo que dicen los reportes de Activo Fijo</h2><span class="sp"></span>${yrs.map(y=>`<button class="btn sm ${+y===h.anio?'p':''}" data-hy="${y}">${y}</button>`).join('')}</div>
+   <p class="note">Totales reales de equipo de cómputo (CPU, laptop y monitor) tomados del reporte de ventas de activo y de la bitácora de bajas. Sin nombres, series ni números de activo.</p>
+   ${H2.Y.d?`<div class="minis" style="margin-top:10px">
+    ${miniTile('Vendidos',H2.vend+' equipos',null,`${money(H2.vendM)} recuperados en ${h.anio}.`)}
+    ${miniTile('Destruidos',H2.des+' equipos',['bad','!','Sin recuperar'],`${HT.map(t=>`${H2.Y.d[t]} ${t==='CPU'?'CPU':t.toLowerCase()+(H2.Y.d[t]===1?'':t==='Monitor'?'es':'s')}`).join(' · ')}.`)}
+    ${miniTile('Se vendió',Math.round(pv*100)+' %',pv>=.5?['ok','✓','Más de la mitad']:['warn','!','Menos de la mitad'],'De cada 100 equipos que salieron, cuántos se vendieron en lugar de destruirse.')}
+    ${miniTile('Bajas pendientes',HIST.pend.n+' equipos',['warn','!','≈ '+HIST.pend.meses+' meses'],`Bajas de destrucción registradas entre ${HIST.pend.desde} y ${HIST.pend.hasta} que siguen pendientes (${HIST.pend.comp} son CPU o monitor; el resto, otros activos).`)}
+   </div>`:`<p class="note" style="margin-top:10px">En ${h.anio} se vendieron ${H2.vend} equipos de cómputo (${money(H2.vendM)}). La bitácora de bajas de equipo de cómputo empieza en 2025.</p>`}</div>
+  ${H2.Y.d?`<details class="card roi" open id="histbox"><summary><b>¿Cuánto se pudo recuperar con CICLO en ${h.anio}?</b> <span class="pill p-ok">≈ ${money(Math.round(H2.rec/100)*100)}</span></summary>
+   <p class="note">Según los reportes, en ${h.anio} se destruyeron ${H2.des} equipos de cómputo. Si el ${h.sirve} % todavía servía y de esos se vendía el ${h.venta} % a precio de colaborador, se habrían vendido ${H2.nVenta} equipos más. Ningún reporte registra si el equipo encendía al darse de baja: CICLO lo captura en el diagnóstico, así que este porcentaje deja de ser supuesto.</p>
+   <div class="form" style="margin-top:8px">${f('sirve','Todavía servía','% de lo destruido (supuesto)')}${f('venta','Se vende','% de lo que servía')}${f('CPU','Precio CPU','$ precio de colaborador',5)}${f('Monitor','Precio monitor','$ promedio vendido en los reportes',5)}${f('Laptop','Precio laptop','$ promedio vendido en los reportes',5)}</div>
+   <div class="tbl" style="margin-top:10px"><table><tr><th>Equipo</th><th class="n">Destruidos</th><th class="n">Servían</th><th class="n">Se venderían</th><th class="n">Precio</th><th class="n">Se pudo recuperar</th></tr>
+    ${H2.rows.map(r=>`<tr><td>${r.t}</td><td class="n">${r.des}</td><td class="n">${r.sirve}</td><td class="n">${r.venta}</td><td class="n">${money(r.p)}</td><td class="n"><b>${money(r.rec)}</b></td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td class="n"><b>${H2.des}</b></td><td class="n"><b>${sum(H2.rows,r=>r.sirve)}</b></td><td class="n"><b>${H2.nVenta}</b></td><td></td><td class="n"><b>${money(H2.rec)}</b></td></tr></table></div>
+   <p class="note" style="margin-top:8px">Se suma a los ${money(H2.vendM)} que ya se recuperaron por venta ese año. Precio de colaborador: ${money(h.CPU)} por CPU.</p></details>`:''}
+  <h2 class="sech">El reporte que entrega CICLO <span class="note">datos de ejemplo del demo</span></h2>
+  <div class="minis">
+   ${miniTile('Vendidos',I.v.length+' equipos',null,`${money(I.rec)} recuperados, con factura y folio de venta.`)}
+   ${miniTile('Se vendió',Math.round(I.pctV*100)+' %',I.pctV>=.5?['ok','✓','En meta']:['warn','!','Atención'],`${I.v.length} vendidos, ${I.dn.length} donados y ${I.d.length} destruidos (${I.func} encendían).`)}
+   ${miniTile('Edad al salir',I.edad.toFixed(1)+' años',null,'Promedio desde la fecha de compra hasta su venta, donación o destrucción.')}
+   ${miniTile('Bajas pendientes',I.bp.length+' equipos',I.bp.length?['warn','!',I.bpDias<1?'Desde hoy':Math.round(I.bpDias)+' días']:['ok','✓','Al día'],'Destrucciones aprobadas que esperan recolección o certificado.')}
+  </div>
+  <div class="grid g2">
+   <div class="card"><h2>Recuperado por mes</h2>${hbars(porMes,{fmt:money,lw:90,vw:80})}</div>
+   <div class="card"><h2>Vendidos por tipo</h2>${hbars(tipos,{lw:90})}</div>
+  </div>
+  <div class="card"><div class="row"><h2>Reporte de ventas</h2><span class="note">mismas columnas que el reporte de Activo Fijo · ${R.length} ventas</span><span class="sp"></span><button class="btn sm" data-repv>Descargar</button></div>
+   <div class="tbl" style="margin-top:8px"><table><tr><th>Fecha</th><th>Comprador</th><th>Clínica</th><th>Activo</th><th>Serie</th><th class="n">Monto</th><th>N° Fact</th><th>Estatus</th></tr>
+   ${R.slice(-8).reverse().map(r=>`<tr><td>${fd(r._d)}</td><td>${esc(r['Nombre Comprador'])}</td><td>${esc(r['Clínica/CSI'])}</td><td>${r['Activos vendidos']}</td><td class="mono note">${esc(r['Serie'])}</td><td class="n">${money(r['Monto Total'])}</td><td class="mono note">${esc(r['N° Fact'])}</td><td>${r['Estatus']}</td></tr>`).join('')}</table></div>
+   <p class="note" style="margin-top:6px">El archivo trae también las hojas Ingreso por año, por mes, por tipo, por comprador y por clínica. El número de diario lo sigue capturando Contabilidad.</p></div>`};
+after.reportes=()=>{$$('[data-repv]').forEach(b=>b.onclick=exportVentas);$$('[data-repb]').forEach(b=>b.onclick=exportBajas);
+  $$('[data-hy]').forEach(b=>b.onclick=()=>{(C().hist??={}).anio=+b.dataset.hy;save();render()});
+  $$('[data-hist]').forEach(i=>i.onchange=()=>{const v=+i.value;if(!(v>=0)||(['sirve','venta'].includes(i.dataset.hist)&&v>100)){toast('Valor no válido');render();return}(C().hist??={})[i.dataset.hist]=v;save();render()})};
 
 /* ================= INGENIERO ================= */
 VIEWS.ingeniero=()=>{
